@@ -7,6 +7,8 @@
   assign menu = section.settings.menu
   assign sale_key = section.settings.highlight_item | strip | downcase
   assign rs = '^'
+  assign lp = routes.root_url | remove_last: '/'
+  assign lp_slash = lp | append: '/'
   if section.settings.demo_tree
     capture rows
       render 'mega-demo-tree'
@@ -76,6 +78,14 @@
     endif
     if found == false and direct != blank and f[0] != '1'
       assign uu = routes.root_url | append: '#' | remove: '/#' | remove: '#' | append: '/products/' | append: direct
+    endif
+    if lp_slash != '/'
+      assign uh1 = uu | slice: 0, 1
+      assign uh2 = uu | slice: 0, 2
+      assign uhp = uu | slice: 0, lp_slash.size
+      if uh1 == '/' and uh2 != '//' and uhp != lp_slash
+        assign uu = lp | append: uu
+      endif
     endif
     assign d_s = d_s | append: rs | append: f[0]
     assign t_s = t_s | append: rs | append: f[1]
