@@ -37,6 +37,7 @@
     {%- endfor -%}
   </div>
   <div class="page-width footer__bottom">
+    {% render 'language-switcher', variant: 'footer', uid: 'footer' %}
     {%- if section.settings.show_follow_on_shop -%}<div class="footer__follow">{{ shop | login_button: action: 'follow' }}</div>{%- endif -%}
     <small>&copy; {{ 'now' | date: '%Y' }} {{ shop.name | link_to: routes.root_url }} · {{ powered_by_link | replace: '<a ', '<a rel="nofollow" ' }}</small>
     <ul class="footer__payments" role="list">

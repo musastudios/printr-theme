@@ -11,7 +11,7 @@
   {%- for i in (0..last) -%}
     {%- if depths[i] != '1' or vis[i] != '1' -%}{%- continue -%}{%- endif -%}
     {%- liquid
-      assign key = titles[i] | strip | downcase
+      assign key = keys[i] | default: titles[i] | strip | downcase
       assign mega = nil
       assign override = nil
       for b in blocks

@@ -1,0 +1,19 @@
+{%- comment -%}
+  Prefixes a root-relative URL ("/pages/x") with the current locale root ("/es") so links keep the
+  shopper's language. Leaves absolute URLs, protocol-relative URLs, anchors and already-prefixed
+  paths alone. Usage: {%- capture u -%}{% render 'localize-url', url: some_url %}{%- endcapture -%}
+{%- endcomment -%}
+{%- liquid
+  assign u = url | strip
+  assign lp = routes.root_url | append: '#' | remove: '/#' | remove: '#'
+  if lp != blank and u != blank
+    assign c1 = u | slice: 0
+    assign c2 = u | slice: 0, 2
+    assign pre = lp | append: '/'
+    assign head = u | slice: 0, pre.size
+    if c1 == '/' and c2 != '//' and head != pre and u != lp
+      assign u = lp | append: u
+    endif
+  endif
+  echo u
+-%}

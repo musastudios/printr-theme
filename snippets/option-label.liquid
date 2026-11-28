@@ -1,0 +1,44 @@
+{%- comment -%}
+  Display label for a product option name or value. Option names and values stay in English in Shopify
+  (the configurator, uploader, turnaround and tier-pricing logic match on them), so the storefront
+  translates only what the shopper sees, token by token, from locales option_i18n.names / option_i18n.values.
+  Compound values ("Gloss · Tri-Fold", variant titles "A / B") are split on " · " and " / ".
+  Params: text (string), kind ('name' | 'value', default 'value')
+{%- endcomment -%}
+{%- liquid
+  assign kind = kind | default: 'value'
+  assign base = 'option_i18n.values.'
+  if kind == 'name'
+    assign base = 'option_i18n.names.'
+  endif
+  assign out = ''
+  assign dots = text | split: ' · '
+  for dpart in dots
+    assign slashes = dpart | split: ' / '
+    assign seg = ''
+    for tok in slashes
+      assign t0 = tok | strip
+      assign lbl = t0
+      assign k = t0 | handleize | replace: '-', '_'
+      if k != blank
+        assign key = base | append: k
+        assign tr = key | t
+        assign trc = tr | downcase
+        unless trc contains 'translation missing' or tr == blank
+          assign lbl = tr
+        endunless
+      endif
+      if forloop.first
+        assign seg = lbl
+      else
+        assign seg = seg | append: ' / ' | append: lbl
+      endif
+    endfor
+    if forloop.first
+      assign out = seg
+    else
+      assign out = out | append: ' · ' | append: seg
+    endif
+  endfor
+  echo out | escape
+-%}

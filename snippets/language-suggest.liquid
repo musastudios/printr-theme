@@ -1,0 +1,42 @@
+{%- comment -%}
+  Language suggestion banner (no forced redirect).
+  Shown by assets/language-preference.js only when:
+    - the store has the other language published, and
+    - the shopper has not chosen a language yet (localStorage "printr-lang-pref" / cookie "printr_lang"),
+      or chose the other language before, and
+    - the browser language differs from the current storefront language (e.g. es-PR / es-419 on the English store).
+  "Ver en español" submits Shopify's localization form (same page, new language) and remembers the choice;
+  "No, gracias" remembers the current language and hides the banner. Choices made in the EN | ES switcher are remembered too.
+  The banner copy is written in the language it offers, so both versions live in each locale file (language_suggest.*).
+{%- endcomment -%}
+{%- if localization.available_languages.size > 1 -%}
+  {%- liquid
+    assign current_iso = localization.language.iso_code
+    assign target = 'es'
+    if current_iso == 'es'
+      assign target = 'en'
+    endif
+    assign has_target = false
+    for language in localization.available_languages
+      if language.iso_code == target
+        assign has_target = true
+      endif
+    endfor
+  -%}
+  {%- if has_target -%}
+    {%- assign k = 'language_suggest.to_' | append: target -%}
+    <div class="lang-suggest" id="LangSuggest" role="region" aria-label="{{ k | append: '.region' | t | escape }}" lang="{{ target }}" data-lang-suggest data-current="{{ current_iso }}" data-target="{{ target }}" hidden>
+      <div class="lang-suggest__inner page-width">
+        <p class="lang-suggest__text">{% render 'icon', name: 'globe' %}<span>{{ k | append: '.prompt' | t }}</span></p>
+        <div class="lang-suggest__actions">
+          {%- form 'localization', class: 'lang-suggest__form', data-lang-suggest-form: '' -%}
+            <input type="hidden" name="locale_code" value="{{ target }}">
+            <button type="submit" class="button lang-suggest__yes" data-lang-choice="{{ target }}">{{ k | append: '.accept' | t }}</button>
+          {%- endform -%}
+          <button type="button" class="button button--secondary lang-suggest__no" data-lang-dismiss>{{ k | append: '.decline' | t }}</button>
+        </div>
+      </div>
+    </div>
+    <script src="{{ 'language-preference.js' | asset_url }}" defer="defer"></script>
+  {%- endif -%}
+{%- endif -%}

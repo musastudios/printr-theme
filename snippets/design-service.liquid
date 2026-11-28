@@ -93,7 +93,7 @@
           </label>
         {%- endfor -%}
       </fieldset>
-      <a class="ds__quote" href="{{ block.settings.quote_url | default: '/pages/design-services' }}?product={{ product.handle | url_encode }}#quote">{{ 'design_service.quote' | t }}</a>
+      <a class="ds__quote" href="{%- assign ds_q = block.settings.quote_url | default: '/pages/design-services' -%}{% render 'localize-url', url: ds_q %}?product={{ product.handle | url_encode }}#quote">{{ 'design_service.quote' | t }}</a>
       <div class="ds__live" aria-live="polite">
         <p class="ds__banner" data-ds-banner hidden></p>
         <p class="ds__subtotal" data-ds-subtotal hidden></p>

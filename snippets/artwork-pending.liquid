@@ -23,10 +23,10 @@
   {%- if notice -%}
     <div class="art-pending" role="status">
       <p><strong>{{ 'customer.artwork.pending_title' | t }}</strong> — {{ 'customer.artwork.pending_order' | t }}</p>
-      <a class="button" href="/pages/upload-artwork?order={{ order.name | url_encode }}&email={{ order.email | url_encode }}">{{ 'customer.artwork.upload' | t }}</a>
+      <a class="button" href="{{ routes.root_url | append: '#' | remove: '/#' | remove: '#' }}/pages/upload-artwork?order={{ order.name | url_encode }}&email={{ order.email | url_encode }}">{{ 'customer.artwork.upload' | t }}</a>
     </div>
   {%- else -%}
-    <li><a href="/pages/upload-artwork?order={{ order.name | url_encode }}&email={{ order.email | url_encode }}">{{ order.name }} — {{ 'customer.artwork.upload' | t }}</a></li>
+    <li><a href="{{ routes.root_url | append: '#' | remove: '/#' | remove: '#' }}/pages/upload-artwork?order={{ order.name | url_encode }}&email={{ order.email | url_encode }}">{{ order.name }} — {{ 'customer.artwork.upload' | t }}</a></li>
   {%- endif -%}
 {%- endif -%}
 {% stylesheet %}

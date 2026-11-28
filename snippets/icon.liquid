@@ -1,11 +1,12 @@
 {% doc %}
   Inline SVG icon.
-  @param {string} name - Icon name: search, cart, account, menu, close, arrow-left, arrow-right, chevron-down, facebook, instagram, tiktok, plus, minus, check, truck, print, clock, chat, heart, compare, grid, list, pin, store, eye, arrow-up, mail, lock, sparkle
+  @param {string} name - Icon name: search, cart, account, menu, close, arrow-left, arrow-right, chevron-down, facebook, instagram, tiktok, plus, minus, check, truck, print, clock, chat, heart, compare, grid, list, pin, store, eye, arrow-up, mail, lock, sparkle, globe
   @example
   {% render 'icon', name: 'cart' %}
 {% enddoc %}
 <svg class="icon icon-{{ name }}" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
   {%- case name -%}
+    {%- when 'globe' -%}<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18"/>
     {%- when 'search' -%}<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>
     {%- when 'cart' -%}<path d="M5 7h14l-1.5 12h-11z"/><path d="M9 7a3 3 0 0 1 6 0"/>
     {%- when 'account' -%}<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>

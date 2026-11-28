@@ -17,7 +17,7 @@ function setCookie(name, value, days) {
 }
 
 function applyDiscount(code, redirectPath) {
-  const path = redirectPath || '/collections/all-print-products';
+  const path = redirectPath || `${(window.Shopify?.routes?.root || '/').replace(/\/$/, '')}/collections/all-print-products`;
   const dest = `/discount/${encodeURIComponent(code)}?redirect=${path}`;
   if (window.location.pathname + window.location.search !== dest) {
     window.location.replace(dest);
@@ -29,7 +29,7 @@ export function captureReferral(location = window.location, assign = applyDiscou
   if (!code) return null;
   setCookie(REF_COOKIE, code, 30);
   try { sessionStorage.setItem('printr-popup-skip', '1'); } catch { /* storage blocked */ }
-  const redirect = config().refRedirect || '/collections/all-print-products';
+  const redirect = config().refRedirect || `${(window.Shopify?.routes?.root || '/').replace(/\/$/, '')}/collections/all-print-products`;
   const current = `${location.pathname}${location.search}`;
   if (!location.pathname.startsWith('/discount/')) {
     assign(code, redirect.startsWith('/') ? redirect : `/${redirect}`);

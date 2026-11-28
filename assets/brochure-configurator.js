@@ -255,7 +255,7 @@
       const quote = this.querySelector('[data-bc-quote]');
       quote.hidden = sellable || loading;
       if (!sellable && !loading) {
-        const base = this.dataset.quoteUrl || '/pages/contact';
+        const base = this.dataset.quoteUrl || `${(window.Shopify?.routes?.root || '/').replace(/\/$/, '')}/pages/contact`;
         const msg = Object.entries(props).filter(([k]) => k !== '_spec').map(([k, val]) => `${k}: ${val}`).join('\n');
         quote.querySelector('a').href = `${base}${base.includes('?') ? '&' : '?'}subject=${encodeURIComponent(this.t.quote_subject || 'Quote')}&body=${encodeURIComponent(msg)}`;
       }

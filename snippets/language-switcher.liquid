@@ -1,0 +1,47 @@
+{%- comment -%}
+  EN / ES language switcher (Shopify localization form).
+  Renders nothing until the store has more than one published language.
+  Params:
+    uid      unique suffix for ids (required when rendered more than once on a page)
+    variant  'header' (compact EN|ES pill), 'footer' or 'drawer' (labelled, full language names)
+{%- endcomment -%}
+{%- if localization.available_languages.size > 1 -%}
+  {%- liquid
+    assign variant = variant | default: 'header'
+    assign uid = uid | default: variant
+    assign form_id = 'LangSwitch-' | append: uid
+    assign form_class = 'lang-switch lang-switch--' | append: variant
+    assign current_iso = localization.language.iso_code
+  -%}
+  {%- form 'localization', id: form_id, class: form_class, data-lang-switch: '' -%}
+    <fieldset class="lang-switch__set">
+      <legend class="{% if variant == 'header' %}visually-hidden{% else %}lang-switch__legend{% endif %}">
+        {%- unless variant == 'header' -%}{% render 'icon', name: 'globe' %}{%- endunless -%}
+        {{- 'localization.language_label' | t -}}
+      </legend>
+      <div class="lang-switch__opts">
+        {%- for language in localization.available_languages -%}
+          {%- assign is_current = false -%}
+          {%- if language.iso_code == current_iso -%}{%- assign is_current = true -%}{%- endif -%}
+          <button
+            type="submit"
+            name="locale_code"
+            value="{{ language.iso_code }}"
+            class="lang-switch__opt{% if is_current %} is-current{% endif %}"
+            lang="{{ language.iso_code }}"
+            data-lang-choice="{{ language.iso_code }}"
+            aria-pressed="{{ is_current }}"
+            {% if variant == 'header' %}title="{{ language.endonym_name | capitalize | escape }}"{% endif %}
+          >
+            {%- if variant == 'header' -%}
+              <span aria-hidden="true">{{ language.iso_code | upcase }}</span>
+              <span class="visually-hidden">{{ language.endonym_name | capitalize }}</span>
+            {%- else -%}
+              {{ language.endonym_name | capitalize }}
+            {%- endif -%}
+          </button>
+        {%- endfor -%}
+      </div>
+    </fieldset>
+  {%- endform -%}
+{%- endif -%}

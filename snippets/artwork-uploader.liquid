@@ -15,6 +15,9 @@
     assign form_id = 'ProductForm-' | append: section_id
   endif
   assign terms_url = terms_url | default: block.settings.terms_url | default: settings.artwork_terms_url | default: '/pages/artwork-terms'
+  capture terms_url
+    render 'localize-url', url: terms_url
+  endcapture
   assign uid = 'AU-' | append: section_id
   assign mf = product.metafields.custom
   assign profile = mf.print_profile.value

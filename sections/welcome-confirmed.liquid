@@ -3,7 +3,7 @@
   <h1 class="h2">{{ 'growth_funnel.welcome_title' | t }}</h1>
   <p>{{ 'growth_funnel.welcome_body' | t }}</p>
   <p class="newsletter__fine">{{ 'growth_funnel.terms' | t }}</p>
-  <p><a class="button" href="{{ routes.all_products_collection_url | default: '/collections/all-print-products' }}">{{ 'sections.cart.continue' | t }}</a></p>
+  <p><a class="button" href="{{ routes.all_products_collection_url }}">{{ 'sections.cart.continue' | t }}</a></p>
 </div>
 {% stylesheet %}
   .newsletter__fine { margin: 1.6rem 0; font-size: 1.3rem; opacity: .75; }
