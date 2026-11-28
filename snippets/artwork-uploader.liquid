@@ -223,6 +223,39 @@
       "err_upload": {{ 'artwork.err_upload' | t | json }},
       "err_toolarge": {{ 'artwork.err_toolarge' | t | json }},
       "busy_close": {{ 'artwork.busy_close' | t | json }},
+      "need_front": {{ 'artwork.need_front' | t | json }},
+      "need_back": {{ 'artwork.need_back' | t | json }},
+      "next_art_required": {{ 'artwork.next_art_required' | t | json }},
+      "next_need_front": {{ 'artwork.next_need_front' | t | json }},
+      "next_need_back": {{ 'artwork.next_need_back' | t | json }},
+      "next_blocked": {{ 'artwork.next_blocked' | t | json }},
+      "next_confirm_needed": {{ 'artwork.next_confirm_needed' | t | json }},
+      "next_approve": {{ 'artwork.next_approve' | t | json }},
+      "next_policy_required": {{ 'artwork.next_policy_required' | t | json }},
+      "next_buy": {{ 'artwork.next_buy' | t | json }},
+      "terms_from_approve": {{ 'artwork.terms_from_approve' | t | json }},
+      "orient_matched": {{ 'artwork.orient_matched' | t | json }},
+      "template_for": {{ 'artwork.template_for' | t | json }},
+      "fix_contain": {{ 'artwork.fix_contain' | t | json }},
+      "fit_done": {{ 'artwork.fit_done' | t | json }},
+      "fit_already": {{ 'artwork.fit_already' | t | json }},
+      "contain_done": {{ 'artwork.contain_done' | t | json }},
+      "crop": {{ 'artwork.crop' | t | json }},
+      "crop_ok": {{ 'artwork.crop_ok' | t | json }},
+      "gap_trim": {{ 'artwork.gap_trim' | t | json }},
+      "gap_bleed": {{ 'artwork.gap_bleed' | t | json }},
+      "fit_ok": {{ 'artwork.fit_ok' | t | json }},
+      "ck_fit": {{ 'artwork.ck_fit' | t | json }},
+      "ck_fit_detail": {{ 'artwork.ck_fit_detail' | t | json }},
+      "edge_left": {{ 'artwork.edge_left' | t | json }},
+      "edge_right": {{ 'artwork.edge_right' | t | json }},
+      "edge_top": {{ 'artwork.edge_top' | t | json }},
+      "edge_bottom": {{ 'artwork.edge_bottom' | t | json }},
+      "prop_ok": {{ 'artwork.prop_ok' | t | json }},
+      "prop_warn_one": {{ 'artwork.prop_warn_one' | t | json }},
+      "prop_warn": {{ 'artwork.prop_warn' | t | json }},
+      "prop_err": {{ 'artwork.prop_err' | t | json }},
+      "prop_accepted": {{ 'artwork.prop_accepted' | t | json }},
       "approve_why": {{ 'artwork.approve_why' | t | json }}
     }
   </script>
@@ -248,7 +281,7 @@
       <p class="au__guidance" data-au-guidance hidden></p>
       <div class="au__ps-links">
         <button type="button" class="au-lnk" data-au-open-replace hidden>{% render 'au-icon', name: 'upload' %}{{ 'artwork.replace_files' | t }}</button>
-        <a class="au-lnk" href="#" data-au-template-link target="_blank" rel="noopener" data-au-template-link-row hidden>{% render 'au-icon', name: 'download' %}{{ 'artwork.template_short' | t }}</a>
+        <a class="au-lnk" href="#" data-au-template-link target="_blank" rel="noopener" data-au-template-link-row hidden>{% render 'au-icon', name: 'download' %}<span data-au-tpl-text>{{ 'artwork.template_short' | t }}</span></a>
       </div>
     </div>
     {%- unless standalone -%}
@@ -268,12 +301,12 @@
         </label>
       {%- endif -%}
     {%- endunless -%}
-    <label class="au__check au__policy">
+    <label class="au__check au__policy" data-au-policy-row>
       <input type="checkbox" data-au-policy aria-required="true">
       <span>{{ 'artwork.policy_html' | t: url: terms_url }}</span>
     </label>
     <input type="hidden" name="properties[Artwork terms]" form="{{ form_id }}" data-au-policy-prop disabled>
-    <p class="au__status" id="{{ uid }}-status" data-au-status aria-live="polite"></p>
+    <p class="au__status" id="{{ uid }}-status" data-au-status data-state="todo" aria-live="polite">{% render 'au-icon', name: 'info', size: 18 %}{% render 'au-icon', name: 'circle-check', size: 18 %}<span data-au-status-text></span></p>
   </section>
 
   <dialog class="au__dialog" id="{{ uid }}-dialog" aria-modal="true" aria-labelledby="{{ uid }}-heading">
@@ -354,8 +387,8 @@
             </div>
           </div>
         </div>
-        <input type="hidden" name="properties[Preflight]" form="{{ form_id }}" data-au-prop="summary" disabled>
-        <input type="hidden" name="properties[Artwork Fit]" form="{{ form_id }}" data-au-prop="fit" disabled>
+        <input type="hidden" name="properties[Artwork check]" form="{{ form_id }}" data-au-prop="summary" disabled>
+        <input type="hidden" name="properties[Artwork placement]" form="{{ form_id }}" data-au-prop="fit" disabled>
         <input type="hidden" name="properties[_preflight]" form="{{ form_id }}" data-au-prop="raw" disabled>
       </section>
 
@@ -442,7 +475,8 @@
         <p class="au__guidance" data-au-guidance hidden></p>
         <ul class="au__ck" data-au-checklist></ul>
         <div class="au__notes" data-au-notes-wrap hidden>
-          <h4 class="au__h3">{{ 'artwork.notes' | t }}</h4>
+          <p class="au__notes-tpl" data-au-notes-tpl hidden></p>
+          <h4 class="au__h3" data-au-notes-title>{{ 'artwork.notes' | t }}</h4>
           <ul class="au__warnings" data-au-warnings></ul>
         </div>
       </section>
@@ -459,10 +493,14 @@
         <span><b data-au-ack-text></b><small id="{{ uid }}-ackh">{{ 'artwork.ack_help' | t }}</small></span>
       </label>
       <p class="au__note" data-au-note>{% render 'au-icon', name: 'info' %}{{ 'artwork.note' | t }}</p>
+      <div class="au__foot-r">
+      <p class="au__next" data-au-next hidden aria-hidden="true">{% render 'au-icon', name: 'chevron-down', size: 16 %}<span></span></p>
       <div class="au__foot-b">
         {%- unless standalone -%}<button type="button" class="au-btn au-btn--outline au-hide-m" data-au-send-later>{% render 'au-icon', name: 'clock' %}{{ 'artwork.send_later' | t }}</button>{%- endunless -%}
-        <button type="button" class="au-btn au-btn--primary au-btn--big" data-au-approve aria-describedby="{{ uid }}-why">{% render 'au-icon', name: 'check' %}{{ 'artwork.approve' | t }}</button>
+        <button type="button" class="au-btn au-btn--primary au-btn--big" data-au-approve aria-describedby="{{ uid }}-why {{ uid }}-consent">{% render 'au-icon', name: 'check' %}{{ 'artwork.approve' | t }}</button>
         <span class="au-sr" id="{{ uid }}-why" data-au-why></span>
+      </div>
+      <p class="au__consent" id="{{ uid }}-consent">{{ 'artwork.approve_consent_html' | t: url: terms_url }}</p>
       </div>
     </footer>
   </dialog>

@@ -25,7 +25,14 @@
         {%- endif -%}
         {%- for p in item.properties -%}
           {%- assign first_char = p.first | slice: 0 -%}
-          {%- if p.last != blank and first_char != '_' -%}<p class="cart-line__meta">{{ p.first }}: {{ p.last }}</p>{%- endif -%}
+          {%- if p.last != blank and first_char != '_' -%}
+            {%- if p.last contains '/uploads/' and p.last contains 'cdn.shopify.com' -%}
+              {%- assign file_name = p.last | split: '?' | first | split: '/' | last -%}
+              <p class="cart-line__meta">{{ p.first }}: <a href="{{ p.last }}" target="_blank" rel="noopener" class="link">{{ 'artwork.view_file' | t }}<span class="visually-hidden"> {{ file_name }}</span></a></p>
+            {%- else -%}
+              <p class="cart-line__meta">{{ p.first }}: {{ p.last }}</p>
+            {%- endif -%}
+          {%- endif -%}
         {%- endfor -%}
         {%- for discount in item.line_level_discount_allocations -%}<p class="cart-line__meta cart-line__discount">{% render 'icon', name: 'sparkle' %}{{ discount.discount_application.title | escape }} (-{{ discount.amount | money }})</p>{%- endfor -%}
         {%- if item.unit_price_measurement -%}<p class="cart-line__meta"><span class="visually-hidden">{{ 'products.product.unit_price' | t }}</span>{{ item.unit_price | money }}/{%- if item.unit_price_measurement.reference_value != 1 -%}{{ item.unit_price_measurement.reference_value }}{%- endif -%}{{ item.unit_price_measurement.reference_unit }}</p>{%- endif -%}
