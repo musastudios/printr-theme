@@ -44,13 +44,13 @@
   </a>
   <div class="card__tools">
     {%- if settings.enable_wishlist -%}
-      <button type="button" class="card__tool" data-wishlist-toggle="{{ product.handle }}" aria-pressed="false" aria-label="{{ 'products.wishlist.add' | t: title: product.title | escape }}">{% render 'icon', name: 'heart' %}</button>
+      <button type="button" class="card__tool" data-wishlist-toggle="{{ product.handle }}" aria-pressed="false" aria-label="{{ 'products.wishlist.add' | t: title: product.title | escape_once }}">{% render 'icon', name: 'heart' %}</button>
     {%- endif -%}
     {%- if settings.enable_compare -%}
-      <button type="button" class="card__tool" data-compare-toggle="{{ product.handle }}" aria-pressed="false" aria-label="{{ 'products.compare.add' | t: title: product.title | escape }}">{% render 'icon', name: 'compare' %}</button>
+      <button type="button" class="card__tool" data-compare-toggle="{{ product.handle }}" aria-pressed="false" aria-label="{{ 'products.compare.add' | t: title: product.title | escape_once }}">{% render 'icon', name: 'compare' %}</button>
     {%- endif -%}
     {%- if settings.card_show_quick_view -%}
-      <button type="button" class="card__tool" data-quick-view="{{ product.url }}" aria-label="{{ 'products.product.quick_view' | t: title: product.title | escape }}">{% render 'icon', name: 'eye' %}</button>
+      <button type="button" class="card__tool" data-quick-view="{{ product.url }}" aria-label="{{ 'products.product.quick_view' | t: title: product.title | escape_once }}">{% render 'icon', name: 'eye' %}</button>
     {%- endif -%}
   </div>
   <div class="card__info">

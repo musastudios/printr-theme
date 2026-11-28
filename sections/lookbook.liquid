@@ -13,7 +13,7 @@
         {%- for block in section.blocks -%}
           {%- assign p = block.settings.product -%}
           {%- assign spot_title = p.title | default: forloop.index -%}
-          <button type="button" class="hotspot" style="--x: {{ block.settings.x }}%; --y: {{ block.settings.y }}%" popovertarget="Hotspot-{{ block.id }}" aria-label="{{ 'sections.lookbook.view' | t: title: spot_title | escape }}" {{ block.shopify_attributes }}>
+          <button type="button" class="hotspot" style="--x: {{ block.settings.x }}%; --y: {{ block.settings.y }}%" popovertarget="Hotspot-{{ block.id }}" aria-label="{{ 'sections.lookbook.view' | t: title: spot_title | escape_once }}" {{ block.shopify_attributes }}>
             <span aria-hidden="true">{{ forloop.index }}</span>
           </button>
           <div id="Hotspot-{{ block.id }}" class="hotspot__card" popover style="--x: {{ block.settings.x }}%; --y: {{ block.settings.y }}%">

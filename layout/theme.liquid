@@ -26,7 +26,7 @@
       {%- unless pt_clean contains shop.name %} &ndash; {{ shop.name }}{% endunless -%}
     </title>
     {% if pd_clean != blank %}
-      <meta name="description" content="{{ pd_clean | escape }}">
+      <meta name="description" content="{{ pd_clean | escape_once }}">
     {% endif %}
     {% render 'meta-tags' %}
     {% render 'css-variables' %}
