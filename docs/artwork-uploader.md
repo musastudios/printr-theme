@@ -100,3 +100,7 @@ Theme settings → Artwork uploads → **Artwork intake URL** (+ Turnstile site 
 - Limit is 25 MB per file with the intake (20 MB without).
 - `/pages/upload-artwork` (section `artwork-dropoff`): with the intake set it becomes a WeTransfer-style page: find the order (signed link `?order=&token=`, confirmation-email link `?order=&key=`, or order # + email; Turnstile each time), pick the item, add files and mark front/back/other, accept the terms, Send files. Files land under `orders/<order#>/` named `<order#>_<side>_<product>-<size>.<ext>`.
 - Worker source, R2 layout, retention and the go-live runbook live in the `printr-artwork-intake` project.
+
+## Safe zone = 0.125" (confirmed)
+The safe margin is **0.125" inside the cut line** for every product with a bleed (the uploader never goes below it, even if a `print_spec.safe_in` or a template says less). Bleed stays per spec (business cards 0.0625" per side). The crop/fit check and the dashed safe guide use `bleed + 0.125` from the document edge.
+Template files (supplier zips on Shopify Files and the redrawn `templates-printr` set) still draw the safe line at 0.0625": they must be regenerated with safe 0.125 and re-uploaded (a store change, not part of this PR).
