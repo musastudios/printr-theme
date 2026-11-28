@@ -7,6 +7,8 @@
   assign menu = section.settings.menu
   assign sale_key = section.settings.highlight_item | strip | downcase
   assign rs = '^'
+  assign lp = routes.root_url | remove_last: '/'
+  assign lp_slash = lp | append: '/'
   if section.settings.demo_tree
     capture rows
       render 'mega-demo-tree'
@@ -75,7 +77,15 @@
       endif
     endif
     if found == false and direct != blank and f[0] != '1'
-      assign uu = '/products/' | append: direct
+      assign uu = routes.root_url | append: '#' | remove: '/#' | remove: '#' | append: '/products/' | append: direct
+    endif
+    if lp_slash != '/'
+      assign uh1 = uu | slice: 0, 1
+      assign uh2 = uu | slice: 0, 2
+      assign uhp = uu | slice: 0, lp_slash.size
+      if uh1 == '/' and uh2 != '//' and uhp != lp_slash
+        assign uu = lp | append: uu
+      endif
     endif
     assign d_s = d_s | append: rs | append: f[0]
     assign t_s = t_s | append: rs | append: f[1]
@@ -86,6 +96,25 @@
   endfor
   assign m_depths = d_s | remove_first: rs | split: rs
   assign m_titles = t_s | remove_first: rs | split: rs
+  comment
+    Display labels: menu titles stay as the matching keys (mega blocks match "Menu item title (exact)"),
+    while customers see the label from locales mega_tree.labels.<title> when one exists (Spanish storefront).
+  endcomment
+  assign l_s = ''
+  for tt in m_titles
+    assign lbl = tt
+    assign lk = tt | strip | handleize | replace: '-', '_'
+    if lk != blank
+      assign lkey = 'mega_tree.labels.' | append: lk
+      assign tr = lkey | t
+      assign tr_check = tr | downcase
+      unless tr_check contains 'translation missing' or tr == blank
+        assign lbl = tr | replace: '&amp;', '&' | replace: '&#39;', "'" | replace: '&quot;', '"'
+      endunless
+    endif
+    assign l_s = l_s | append: rs | append: lbl
+  endfor
+  assign m_labels = l_s | remove_first: rs | split: rs
   assign m_handles = h_s | remove_first: rs | split: rs
   assign m_urls = u_s | remove_first: rs | split: rs
   assign m_imgs = i_s | remove_first: rs | split: rs
@@ -214,11 +243,13 @@
         </div>
       {%- endif -%}
       {%- if settings.enable_wishlist -%}
-        <a class="icon-button" href="{{ settings.wishlist_page.url | default: '/pages/wishlist' }}">
+        {%- assign wl_url = settings.wishlist_page.url | default: '/pages/wishlist' -%}
+        <a class="icon-button" href="{% render 'localize-url', url: wl_url %}">
           {% render 'icon', name: 'heart' %}<span class="visually-hidden">{{ 'products.wishlist.title' | t }}</span>
           <span class="cart-bubble" data-wishlist-count hidden></span>
         </a>
       {%- endif -%}
+      {% render 'language-switcher', variant: 'header', uid: section.id %}
       <a class="icon-button header__cart" href="{{ routes.cart_url }}" {% if settings.cart_type == 'drawer' %}data-drawer-open="CartDrawer" aria-controls="CartDrawer" aria-expanded="false"{% endif %}>
         {% render 'icon', name: 'cart' %}
         <span class="visually-hidden">{{ 'accessibility.cart' | t }}</span>
@@ -228,7 +259,7 @@
   </div>
 
   <nav class="header__nav" aria-label="{{ 'accessibility.menu' | t }}">
-    {% render 'mega-nav', depths: m_depths, titles: m_titles, handles: m_handles, urls: m_urls, imgs: m_imgs, vis: m_vis, counts: m_counts, blocks: section.blocks, highlight: section.settings.highlight_item, art_only: section.settings.demo_tree %}
+    {% render 'mega-nav', depths: m_depths, titles: m_labels, keys: m_titles, handles: m_handles, urls: m_urls, imgs: m_imgs, vis: m_vis, counts: m_counts, blocks: section.blocks, highlight: section.settings.highlight_item, art_only: section.settings.demo_tree %}
   </nav>
   {%- if settings.show_cmyk_bar -%}
     <div class="cmyk-bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
@@ -243,10 +274,11 @@
       <span class="slug">{{ 'accessibility.menu' | t }}</span>
       <button type="button" class="icon-button" data-drawer-close>{% render 'icon', name: 'close' %}<span class="visually-hidden">{{ 'accessibility.close_menu' | t }}</span></button>
     </div>
-    {% render 'mega-drawer', depths: m_depths, titles: m_titles, handles: m_handles, urls: m_urls, imgs: m_imgs, vis: m_vis, counts: m_counts, blocks: section.blocks, highlight: section.settings.highlight_item, art_only: section.settings.demo_tree %}
+    {% render 'mega-drawer', depths: m_depths, titles: m_labels, keys: m_titles, handles: m_handles, urls: m_urls, imgs: m_imgs, vis: m_vis, counts: m_counts, blocks: section.blocks, highlight: section.settings.highlight_item, art_only: section.settings.demo_tree %}
     <div class="mobile-menu__footer">
       {%- if shop.customer_accounts_enabled -%}<a href="{{ routes.account_url }}">{% render 'icon', name: 'account' %}{{ 'sections.header.sign_in' | t }}</a>{%- endif -%}
       <a href="{{ routes.account_url }}">{% render 'icon', name: 'package' %}{{ 'sections.header.track_order' | t }}</a>
+      {% render 'language-switcher', variant: 'drawer', uid: 'drawer' %}
     </div>
   </div>
 </drawer-panel>

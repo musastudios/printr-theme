@@ -12,6 +12,9 @@
   assign expired_text = section.settings.expired_text
   assign cta_label = section.settings.cta_label
   assign cta_url = section.settings.cta_url | default: '/collections/all-print-products'
+  capture cta_url
+    render 'localize-url', url: cta_url
+  endcapture
   assign style = section.settings.style_variant | default: 'black-yellow'
   assign image_alt = heading | default: 'Black Friday: 30% off the entire store'
   assign logo_uid = 'bf-v3-' | append: section.id

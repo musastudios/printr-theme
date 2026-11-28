@@ -40,7 +40,7 @@
         endpoint: {{ settings.growth_subscribe_url | json }},
         siteKey: {{ settings.growth_turnstile_site_key | json }},
         locale: {{ request.locale.iso_code | json }},
-        refRedirect: {{ settings.growth_ref_redirect | default: '/collections/all-print-products' | json }},
+        refRedirect: {%- capture ref_redirect -%}{%- assign rr = settings.growth_ref_redirect | default: '/collections/all-print-products' -%}{% render 'localize-url', url: rr %}{%- endcapture -%} {{ ref_redirect | json }},
         strings: {
           success: {{ 'general.newsletter.success' | t | json }},
           error: {{ 'growth_funnel.error' | t | json }},
@@ -89,6 +89,7 @@
     {% section 'quick-view' %}
     {% section 'compare-bar' %}
     {% section 'newsletter-popup' %}
+    {% render 'language-suggest' %}
     {%- if settings.show_back_to_top -%}
       <button type="button" class="back-to-top" data-back-to-top aria-label="{{ 'accessibility.back_to_top' | t }}">{% render 'icon', name: 'arrow-up' %}</button>
     {%- endif -%}

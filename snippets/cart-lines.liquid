@@ -14,7 +14,7 @@
       </a>
       <div class="cart-line__info">
         <a href="{{ item.url }}" class="cart-line__title">{{ item.product.title | escape }}</a>
-        {%- unless item.product.has_only_default_variant -%}<p class="cart-line__meta">{{ item.variant.title }}</p>{%- endunless -%}
+        {%- unless item.product.has_only_default_variant -%}<p class="cart-line__meta">{% render 'option-label', text: item.variant.title %}</p>{%- endunless -%}
         {%- if item.properties._for != blank -%}<p class="cart-line__meta">{{ 'artwork.qa_for' | t }}: {{ item.properties._for | escape }}</p>{%- endif -%}
         {%- assign is_design = false -%}
         {%- if item.properties._parent_key != blank and item.properties['Design tier'] != blank -%}

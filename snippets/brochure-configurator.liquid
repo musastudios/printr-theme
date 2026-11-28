@@ -11,6 +11,7 @@
   {% render 'brochure-configurator', product: product, section_id: section.id, block: block %}
 {% enddoc %}
 {%- assign cfg = product.metafields.custom.configurator.value -%}
+{%- assign bc_quote_url = block.settings.quote_url | default: '/pages/contact' -%}
 <brochure-configurator
   class="bc"
   data-section="{{ section_id }}"
@@ -21,7 +22,7 @@
   data-currency="{{ cart.currency.iso_code }}"
   data-sample-variant="{{ block.settings.sample_product.selected_or_first_available_variant.id }}"
   data-qa-variant="{{ block.settings.qa_product.selected_or_first_available_variant.id }}"
-  data-quote-url="{{ block.settings.quote_url | default: '/pages/contact' }}"
+  data-quote-url="{% render 'localize-url', url: bc_quote_url %}"
   {% if cfg == blank %}data-config-url="{{ 'brochure-configurator.json' | asset_url }}"{% endif %}
 >
   {%- if cfg != blank -%}
@@ -176,7 +177,7 @@
   <p class="bc__summary" data-bc-summary aria-live="polite"></p>
   <div class="bc__quote" data-bc-quote hidden>
     <p>{{ 'products.product.configurator.quote_help' | t }}</p>
-    <a class="button button--secondary" href="{{ block.settings.quote_url | default: '/pages/contact' }}">{{ 'products.product.configurator.quote' | t }}</a>
+    <a class="button button--secondary" href="{% render 'localize-url', url: bc_quote_url %}">{{ 'products.product.configurator.quote' | t }}</a>
   </div>
   <div data-bc-props hidden></div>
 </brochure-configurator>

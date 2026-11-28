@@ -10,7 +10,7 @@
     <ul class="circles" role="list" tabindex="0" aria-label="{{ section.settings.heading | default: 'Categories' | escape }}">
       {%- if section.settings.show_sale and section.settings.sale_link != blank -%}
         <li class="circles__item">
-          <a class="circles__link" href="{{ section.settings.sale_link }}">
+          <a class="circles__link" href="{% render 'localize-url', url: section.settings.sale_link %}">
             <span class="circles__thumb circles__thumb--sale"><span>{{ section.settings.sale_badge | default: 'Sale' | escape }}</span></span>
             <span class="circles__label">{{ section.settings.sale_label | escape }}</span>
           </a>

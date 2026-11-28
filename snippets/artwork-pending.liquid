@@ -21,7 +21,7 @@
   # Signed, order-bound link written by the artwork intake Worker (no retyping); else the order # + email form.
   assign up_url = order.metafields.printr.artwork_upload_url.value
   if up_url == blank
-    assign up_url = '/pages/upload-artwork?order=' | append: order.order_number | append: '&email=' | append: order.email
+    assign up_url = routes.root_url | append: '#' | remove: '/#' | remove: '#' | append: '/pages/upload-artwork?order=' | append: order.order_number | append: '&email=' | append: order.email
   endif
 -%}
 {%- if pending -%}

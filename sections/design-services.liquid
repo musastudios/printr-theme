@@ -14,6 +14,9 @@
     assign hero_lead = 'design_services_page.hero.lead' | t
   endif
   assign privacy_url = section.settings.privacy_url | default: shop.privacy_policy.url | default: '/policies/privacy-policy'
+  capture privacy_url
+    render 'localize-url', url: privacy_url
+  endcapture
 -%}
 <div class="dsp color-{{ section.settings.color_scheme }}">
   <div class="cmyk-bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
