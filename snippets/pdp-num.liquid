@@ -3,13 +3,16 @@
   @param {number} value - Number or numeric string
   @example
   {% capture w %}{% render 'pdp-num', value: spec.trim_w_in.value %}{% endcapture %}
-{% enddoc %}
+{% enddoc -%}
 {%- liquid
   assign n = value | plus: 0
   assign f = n | floor
-  if n == f
-    echo f
-  else
-    echo n | round: 4
-  endif
+  capture out
+    if n == f
+      echo f
+    else
+      echo n | round: 4
+    endif
+  endcapture
+  echo out | strip
 -%}

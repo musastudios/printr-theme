@@ -30,7 +30,7 @@
     {%- assign shown = shown | plus: 1 -%}
     <li class="puse__item puse__item--{{ forloop.index0 | modulo: 6 }}">
       <span class="puse__ic">{% render 'pdp-use-case-icon', key: k %}</span>
-      <span class="puse__label">{{ label | escape }}</span>
+      <span class="puse__label">{{ label }}</span>
     </li>
   {%- endfor -%}
 {%- endcapture -%}
@@ -47,7 +47,7 @@
   .puse__item { display: flex; align-items: center; gap: 1.2rem; padding: 1rem 1.4rem 1rem 1rem; background: #fff; border: 2px solid #000; border-radius: 1.4rem; box-shadow: 3px 3px 0 #000; min-width: 0; }
   .puse__ic { flex: none; display: grid; place-items: center; width: 4.4rem; height: 4.4rem; border: 2px solid #000; border-radius: 1.2rem; color: #000; background: var(--puse-bg, #F3E7EA); }
   .puse__ic .pdp-ic { width: 2.4rem; height: 2.4rem; }
-  .puse__label { font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .puse__label { font-weight: 700; line-height: 1.25; overflow-wrap: break-word; }
   .puse__item--0 { --puse-bg: #67D3FB; }
   .puse__item--1 { --puse-bg: #FEF956; }
   .puse__item--2 { --puse-bg: #F7B6D2; }

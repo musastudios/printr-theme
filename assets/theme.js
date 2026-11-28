@@ -295,6 +295,25 @@ class VariantPicker extends HTMLElement {
 }
 customElements.define('variant-picker', VariantPicker);
 
+/* Configurator products have no variant-picker: refresh the Specs and Templates tabs for the variant it picked */
+let pinfoSeq = 0;
+document.addEventListener('variant:change', async (e) => {
+  const { variantId, sectionId, source } = e.detail || {};
+  if (source !== 'brochure-configurator' || !variantId || !sectionId) return;
+  const root = document.getElementById(`shopify-section-${sectionId}`);
+  if (!root) return;
+  const seq = ++pinfoSeq;
+  try {
+    const res = await fetch(`${window.location.pathname}?variant=${encodeURIComponent(variantId)}&section_id=${encodeURIComponent(sectionId)}`);
+    const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+    if (seq !== pinfoSeq) return;
+    ['[data-swap="pinfo-specs"]', '[data-swap="pinfo-templates"]'].forEach((sel) => {
+      const a = root.querySelector(sel); const b = doc.querySelector(sel);
+      if (a && b) a.replaceWith(b);
+    });
+  } catch (err) { console.error(err); }
+});
+
 /* Tier table: clicking a tier selects that quantity option */
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-tier-select]');
