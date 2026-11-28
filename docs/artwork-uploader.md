@@ -6,7 +6,7 @@ Add it in the theme editor (Product template → Product information → Add blo
 ## How files are stored
 - `<input type="file" name="properties[Artwork Front]">` / `properties[Artwork Back]` associated with `ProductForm-<section>` via the HTML `form` attribute (the block lives outside the buy block so it survives variant re-renders).
 - Shopify's `{% form 'product' %}` renders `enctype="multipart/form-data"`; the theme's `<product-form>` posts `new FormData(form)` to `/cart/add.js`, which uploads the file to Shopify's CDN and stores its URL as the line item property (visible in cart, checkout and the order). Refs: https://shopify.dev/docs/storefronts/themes/architecture/templates/product#line-item-properties , https://shopify.dev/docs/api/ajax/reference/cart (FormData example), Dawn PR https://github.com/Shopify/dawn/pull/745.
-- Extra properties: `Preflight` (human summary), `Artwork Fit` (rotation/scale/offset/DPI per side), `_preflight` (hidden JSON).
+- Extra properties: `Artwork check` (one line, e.g. `Front OK · Back 1 warning (accepted by customer)`), `Artwork placement` (only when the customer rotated, scaled or moved the art), `_preflight` (hidden JSON). Empty properties (e.g. untouched `Artwork notes`) are dropped in the `formdata` hook.
 - **Limit:** ~20 MB per file (Shopify support statement, not in shopify.dev docs: https://community.shopify.com/t/does-the-basic-plan-for-a-digital-store-limit-storage-space/81342/4). Max size is a block setting capped at 20 MB. Upload happens on Add to cart, so large files make the click slow; there is no progress bar. Files don't survive a page reload before adding to cart.
 
 ## v2 for big files (up to 2 GB)
@@ -27,7 +27,7 @@ Effective DPI = pixels / inches covered at the current placement (cover-fit × u
 
 ## Known limitations
 - No CMYK/font/transparency check for PDFs; PDF colour not inspected. PNG colour profile ignored.
-- Fit/rotation/position are recorded as properties only; the file itself is not modified — prepress must apply `Artwork Fit`.
+- Fit/rotation/position are recorded as properties only; the file itself is not modified — prepress must apply `Artwork placement` when present.
 - Dynamic checkout buttons are intercepted while blocked, but accelerated checkout may not carry file properties reliably; consider disabling them on artwork products.
 - pdf.js loads from a CDN (needs network; can be vendored into assets later).
 - 3D preview is a CSS tilt.
@@ -79,3 +79,16 @@ Shopify's dynamic checkout (`payment_button`) skips multipart file upload and li
 - Quick view (`quick-view-content`) has no gate, so products can be added from it without art or terms.
 - Not tested on a live checkout. That includes file properties reaching the order and `/checkout` redirects with existing cart items.
 - The order-page notice relies on the exact property string `Will send after checkout`.
+
+## v3 UX (step 1, Nov 2026)
+
+- **Orientation:** card-sized flat pieces (business cards) open in landscape; `print_profile.default_orientation` (landscape/portrait) overrides. On flat pieces the template follows the first artwork's orientation instead of rotating the art; the manual toggle locks it.
+- **Fit check:** `placement()` measures the real placement in inches (cover fit × scale, offset). Art cut off past the edge by ≤ bleed is fine (`crop_ok`, no acknowledgment). More than the bleed → `crop` warning (fix: Fit to template when moved/scaled, else Show whole artwork). Uncovered edges → `gap_bleed` / `gap_trim`. Checks re-run after drag, nudge, scale, fit, so warnings clear as soon as they are fixed.
+- **Guidance:** `nextStep()` (front → back → errors → acknowledge → approve → terms → add to cart) drives a pulse ring (3 × 1.2 s, then stops; steady outline with `prefers-reduced-motion`), a text hint (`[data-au-next]`, PDP status row) and focus when the customer tries to continue.
+- **Terms:** Approve & continue shows "By approving, you accept the artwork upload terms…" and ticks the PDP terms box (still visible and editable). Replacing/removing a file resets an approval-based acceptance.
+- **Templates:** the selected size's template link (labelled with size + orientation) appears in the checklist row of size/fit/DPI warnings and in the notes panel.
+- Files still travel through the native file input (Shopify CDN) until the original-file intake (R2) lands.
+
+## Safe zone = 0.125" (confirmed)
+The safe margin is **0.125" inside the cut line** for every product with a bleed (the uploader never goes below it, even if a `print_spec.safe_in` or a template says less). Bleed stays per spec (business cards 0.0625" per side). The crop/fit check and the dashed safe guide use `bleed + 0.125` from the document edge.
+Template files (supplier zips on Shopify Files and the redrawn `templates-printr` set) still draw the safe line at 0.0625": they must be regenerated with safe 0.125 and re-uploaded (a store change, not part of this PR).
