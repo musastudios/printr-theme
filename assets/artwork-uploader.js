@@ -7,6 +7,7 @@ const ALL_EXT = ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'eps'];
 const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(parseFloat(v)) ? null : parseFloat(v));
 const first = (...a) => a.find((v) => v !== null && v !== undefined);
 const PREVIEWABLE = ['jpg', 'jpeg', 'png'];
+const MIN_SAFE = 0.125;
 const COLORS = { bleed: '#000000', cut: '#e0102b', safe: '#1e6bff' };
 let pdfjsPromise;
 const loadPdfjs = () => (pdfjsPromise ||= import(PDFJS).then((m) => { m.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; return m; }));
@@ -227,7 +228,8 @@ class ArtworkUploader extends HTMLElement {
       trimW: first(num(sp.trim_w_in), b.trimW || null) || 0,
       trimH: first(num(sp.trim_h_in), b.trimH || null) || 0,
       bleed: apparel ? 0 : first(num(sp.bleed_in), b.bleed),
-      safe: apparel ? 0 : first(num(sp.safe_in), b.safe),
+      // Safe zone is 0.125" from the cut line (owner decision): never tighter, whatever a spec/template says.
+      safe: apparel ? 0 : Math.max(first(num(sp.safe_in), b.safe), (first(num(sp.bleed_in), b.bleed) || 0) > 0 ? MIN_SAFE : 0),
       // error below errDpi, warn below warnDpi
       errDpi: first(specMin, large ? 75 : 150),
       warnDpi: first(specWarn, specMin !== null ? Math.max(specMin, large ? 150 : 300) : (large ? 150 : b.minDpi)),

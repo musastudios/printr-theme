@@ -88,3 +88,7 @@ Shopify's dynamic checkout (`payment_button`) skips multipart file upload and li
 - **Terms:** Approve & continue shows "By approving, you accept the artwork upload terms…" and ticks the PDP terms box (still visible and editable). Replacing/removing a file resets an approval-based acceptance.
 - **Templates:** the selected size's template link (labelled with size + orientation) appears in the checklist row of size/fit/DPI warnings and in the notes panel.
 - Files still travel through the native file input (Shopify CDN) until the original-file intake (R2) lands.
+
+## Safe zone = 0.125" (confirmed)
+The safe margin is **0.125" inside the cut line** for every product with a bleed (the uploader never goes below it, even if a `print_spec.safe_in` or a template says less). Bleed stays per spec (business cards 0.0625" per side). The crop/fit check and the dashed safe guide use `bleed + 0.125` from the document edge.
+Template files (supplier zips on Shopify Files and the redrawn `templates-printr` set) still draw the safe line at 0.0625": they must be regenerated with safe 0.125 and re-uploaded (a store change, not part of this PR).
