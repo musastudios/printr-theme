@@ -7,7 +7,7 @@
   assign menu = section.settings.menu
   assign sale_key = section.settings.highlight_item | strip | downcase
   assign rs = '^'
-  assign lp = routes.root_url | remove_last: '/'
+  assign lp = routes.root_url | append: '#' | remove: '/#' | remove: '#'
   assign lp_slash = lp | append: '/'
   if section.settings.demo_tree
     capture rows
