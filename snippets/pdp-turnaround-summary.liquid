@@ -1,0 +1,211 @@
+{% doc %}
+  Specs-tab turnaround list for the selected variant. It reads the same data as the production-time block
+  (snippets/rush-turnaround.liquid) so both always agree:
+    1) product metafield printr.turnaround (JSON tiers, per-variant only / not / prefix conditions),
+    2) else the theme fallback (snippets/turnaround-theme-config.liquid),
+    3) else the plain text metafield custom.turnaround.
+  A paid tier (Next Day, flat fee) is only listed when the hidden Rush Production product can bill it, as in the selector.
+  The wrapper carries so it refreshes when the variant changes.
+  @param {product} product - Product
+  @param {variant} variant - Selected variant
+{% enddoc %}
+{%- liquid
+  assign rp = settings.rush_product
+  if rp == blank
+    assign rp = all_products['rush-production']
+  endif
+  assign flat_nbd = nil
+  assign flat_2bd = nil
+  assign unit_nbd = false
+  assign unit_2bd = false
+  assign unit_any = false
+  if rp != blank and rp.id != blank
+    for fv in rp.variants
+      if fv.available
+        assign fsku = fv.sku | upcase
+        if fsku == 'RUSH-NBD-FLAT'
+          assign flat_nbd = fv
+        elsif fsku == 'RUSH-2BD-FLAT'
+          assign flat_2bd = fv
+        elsif fv.price == 1
+          if fsku == 'RUSH-NBD'
+            assign unit_nbd = true
+          elsif fsku == 'RUSH-2BD'
+            assign unit_2bd = true
+          else
+            assign unit_any = true
+          endif
+        endif
+      endif
+    endfor
+  endif
+
+  assign l_key = ''
+  assign l_days = ''
+  assign l_cents = ''
+  assign n_ok = 0
+  assign default_key = ''
+  assign first_free = ''
+
+  if product.metafields.printr.turnaround.value.tiers != blank
+    for t in product.metafields.printr.turnaround.value.tiers
+      capture ok
+        render 'turnaround-tier-ok', tier: t, product: product, variant: variant
+      endcapture
+      assign ok = ok | strip
+      if ok == 'yes'
+        assign t_cents = t.fee | default: 0 | times: 100 | round
+        assign usable = true
+        if t_cents > 0
+          assign usable = false
+          if t.k == 'nbd'
+            if flat_nbd != nil
+              assign rem = t_cents | modulo: flat_nbd.price
+              if rem == 0
+                assign usable = true
+              endif
+            endif
+            if unit_nbd or unit_any
+              assign usable = true
+            endif
+          else
+            if flat_2bd != nil
+              assign rem = t_cents | modulo: flat_2bd.price
+              if rem == 0
+                assign usable = true
+              endif
+            endif
+            if unit_2bd or unit_any
+              assign usable = true
+            endif
+          endif
+        endif
+        if usable
+          if n_ok > 0
+            assign sep = ','
+          else
+            assign sep = ''
+          endif
+          assign l_key = l_key | append: sep | append: t.k
+          assign l_days = l_days | append: sep | append: t.days
+          assign l_cents = l_cents | append: sep | append: t_cents
+          if t.default and t_cents == 0 and default_key == ''
+            assign default_key = t.k
+          endif
+          if t_cents == 0 and first_free == ''
+            assign first_free = t.k
+          endif
+          assign n_ok = n_ok | plus: 1
+        endif
+      endif
+    endfor
+  endif
+
+  if n_ok == 0
+    capture tcfg
+      render 'turnaround-theme-config', product: product, variant: variant
+    endcapture
+    assign tcfg = tcfg | strip
+    if tcfg != blank
+      assign t_parts = tcfg | split: '|'
+      assign t_keys = t_parts[0] | split: ','
+      assign t_daysl = t_parts[1] | split: ','
+      assign t_fees = t_parts[2] | split: ','
+      for k in t_keys
+        assign i = forloop.index0
+        assign t_cents = t_fees[i] | times: 100 | round
+        assign usable = true
+        if t_cents > 0
+          assign usable = false
+          if k == 'nbd'
+            if flat_nbd != nil
+              assign rem = t_cents | modulo: flat_nbd.price
+              if rem == 0
+                assign usable = true
+              endif
+            endif
+            if unit_nbd or unit_any
+              assign usable = true
+            endif
+          else
+            if flat_2bd != nil
+              assign rem = t_cents | modulo: flat_2bd.price
+              if rem == 0
+                assign usable = true
+              endif
+            endif
+            if unit_2bd or unit_any
+              assign usable = true
+            endif
+          endif
+        endif
+        if usable
+          if n_ok > 0
+            assign sep = ','
+          else
+            assign sep = ''
+          endif
+          assign l_key = l_key | append: sep | append: k
+          assign l_days = l_days | append: sep | append: t_daysl[i]
+          assign l_cents = l_cents | append: sep | append: t_cents
+          if k == t_parts[3] and t_cents == 0
+            assign default_key = k
+          endif
+          if t_cents == 0 and first_free == ''
+            assign first_free = k
+          endif
+          assign n_ok = n_ok | plus: 1
+        endif
+      endfor
+    endif
+  endif
+
+  if default_key == ''
+    assign default_key = first_free
+  endif
+  assign k_arr = l_key | split: ','
+  assign d_arr = l_days | split: ','
+  assign c_arr = l_cents | split: ','
+  assign legacy = product.metafields.custom.turnaround.value
+-%}
+{%- if n_ok > 0 or legacy != blank -%}
+  <div class="pspec__row pspec__row--ta">
+    <dt>{% render 'pdp-icon', name: 'clock', size: 18 %}<span>{{ 'products.info.spec_turnaround' | t }}</span></dt>
+    <dd>
+      {%- if n_ok > 0 -%}
+        <ul class="pta" role="list">
+          {%- for k in k_arr -%}
+            {%- assign i = forloop.index0 -%}
+            {%- assign days = d_arr[i] | plus: 0 -%}
+            {%- assign cents = c_arr[i] | plus: 0 -%}
+            {%- assign amount = cents | money -%}
+            {%- case k -%}
+              {%- when 'nbd' -%}
+                {%- assign name = 'products.product.rush.tier_nbd' | t -%}
+                {%- assign sub = 'products.product.rush.tier_nbd_sub' | t -%}
+                {%- assign icon = 'zap' -%}
+              {%- when '2bd' -%}
+                {%- assign name = 'products.product.rush.tier_2bd' | t -%}
+                {%- assign sub = 'products.product.rush.tier_2bd_sub' | t -%}
+                {%- assign icon = 'calendar-days' -%}
+              {%- else -%}
+                {%- assign name = 'products.product.rush.tier_std' | t -%}
+                {%- assign sub = 'products.product.rush.standard_days' | t: days: days -%}
+                {%- assign icon = 'calendar-days' -%}
+            {%- endcase -%}
+            <li class="pta__item{% if k == default_key %} pta__item--default{% endif %}">
+              <span class="pta__ic">{% render 'pdp-icon', name: icon, size: 18 %}</span>
+              <span class="pta__txt"><strong>{{ name }}</strong><span>{{ sub }}</span></span>
+              <span class="pta__fee{% if cents > 0 %} pta__fee--paid{% endif %}">
+                {%- if cents > 0 -%}{{ 'products.info.ta_flat_fee' | t: amount: amount }}{%- else -%}{{ 'products.info.ta_default' | t }}{%- endif -%}
+              </span>
+            </li>
+          {%- endfor -%}
+        </ul>
+        <p class="pspec__fine">{{ 'products.info.ta_note' | t }}</p>
+      {%- else -%}
+        <p class="pspec__txt">{{ legacy | escape }}</p>
+      {%- endif -%}
+    </dd>
+  </div>
+{%- endif -%}

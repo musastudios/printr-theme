@@ -1,0 +1,76 @@
+{% doc %}
+  One print family's sizes as template accordions (used by pdp-templates).
+  @param {object} profile - print_profile metaobject
+  @param {string} cur_handle - Handle of the selected size's print_spec ('' if none)
+  @param {boolean} active - True when this family holds the selected size (marks and opens it)
+  @param {boolean} heading - Show the family name above the list
+  @param {string} sold - Sold size keys like |2x3.5|2x2| ('|' = no Size option: show every size)
+{% enddoc %}
+{%- liquid
+  assign family_tpl = profile.template_url.value
+  if profile.template_file.value != blank
+    assign family_tpl = profile.template_file.value.url | default: family_tpl
+  endif
+  assign sizes = profile.sizes.value
+-%}
+{%- assign shown = 0 -%}
+{%- capture items -%}
+      {%- for sz in sizes -%}
+        {%- assign is_cur = false -%}
+        {%- if active and sz.system.handle == cur_handle -%}{%- assign is_cur = true -%}{%- endif -%}
+        {%- assign w = sz.trim_w_in.value | plus: 0 -%}
+        {%- assign h = sz.trim_h_in.value | plus: 0 -%}
+        {%- assign bl = sz.bleed_in.value | plus: 0 -%}
+        {%- assign sf = sz.safe_in.value | plus: 0 -%}
+        {%- assign bw = bl | times: 2 | plus: w -%}
+        {%- assign bh = bl | times: 2 | plus: h -%}
+        {%- assign aw = sf | times: 2 | minus: w | times: -1 -%}
+        {%- assign ah = sf | times: 2 | minus: h | times: -1 -%}
+        {%- capture c_w %}{% render 'pdp-num', value: w %}{% endcapture -%}
+        {%- capture c_h %}{% render 'pdp-num', value: h %}{% endcapture -%}
+        {%- capture c_bw %}{% render 'pdp-num', value: bw %}{% endcapture -%}
+        {%- capture c_bh %}{% render 'pdp-num', value: bh %}{% endcapture -%}
+        {%- capture c_aw %}{% render 'pdp-num', value: aw %}{% endcapture -%}
+        {%- capture c_ah %}{% render 'pdp-num', value: ah %}{% endcapture -%}
+        {%- assign key1 = c_w | append: 'x' | append: c_h | prepend: '|' | append: '|' -%}
+        {%- assign key2 = c_h | append: 'x' | append: c_w | prepend: '|' | append: '|' -%}
+        {%- assign offered = true -%}
+        {%- if sold != '|' and sold != blank -%}
+          {%- assign offered = false -%}
+          {%- assign key3 = sz.label.value | downcase | remove: '"' | remove: ' ' | prepend: '|' | append: '|' -%}
+          {%- if sold contains key1 or sold contains key2 or sold contains key3 -%}{%- assign offered = true -%}{%- endif -%}
+        {%- endif -%}
+        {%- unless offered -%}{%- continue -%}{%- endunless -%}
+        {%- assign shown = shown | plus: 1 -%}
+        {%- assign sz_tpl = sz.template_file.value.url | default: family_tpl -%}
+        {%- assign sz_label = sz.label.value | default: c_w -%}
+        <details class="ptpl__size{% if is_cur %} ptpl__size--cur{% endif %}"{% if is_cur %} open{% endif %}>
+          <summary>
+            <span class="ptpl__sname">{{ sz_label | escape }}</span>
+            {%- if is_cur -%}<span class="ptpl__badge">{{ 'products.info.tpl_your_size' | t }}</span>{%- endif -%}
+            {% render 'pdp-icon', name: 'chevron-down', size: 18 %}
+          </summary>
+          <div class="ptpl__sbody">
+            <dl class="ptpl__dl">
+              <div><dt>{{ 'products.info.tpl_trim' | t }}</dt><dd>{{ c_w }}" × {{ c_h }}"</dd></div>
+              {%- if bl > 0 -%}<div><dt>{{ 'products.info.tpl_with_bleed' | t }}</dt><dd>{{ c_bw }}" × {{ c_bh }}"</dd></div>{%- endif -%}
+              {%- if sf > 0 and aw > 0 and ah > 0 -%}<div><dt>{{ 'products.info.tpl_safe_area' | t }}</dt><dd>{{ c_aw }}" × {{ c_ah }}"</dd></div>{%- endif -%}
+            </dl>
+            {%- if sz_tpl != blank -%}
+              <a class="link ptpl__dl-link" href="{{ sz_tpl }}" target="_blank" rel="noopener">
+                {% render 'pdp-icon', name: 'download', size: 18 %}
+                <span>{{ 'products.info.tpl_download_size' | t: size: sz_label }}</span>
+              </a>
+            {%- endif -%}
+          </div>
+        </details>
+      {%- endfor -%}
+{%- endcapture -%}
+{%- if shown > 0 -%}
+  <div class="ptpl__family">
+    {%- if heading -%}
+      <h4 class="ptpl__fname">{{ profile.name.value | escape }}</h4>
+    {%- endif -%}
+    <div class="ptpl__sizes">{{ items }}</div>
+  </div>
+{%- endif -%}

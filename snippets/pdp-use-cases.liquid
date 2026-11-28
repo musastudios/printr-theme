@@ -1,0 +1,58 @@
+{% doc %}
+  "Great for" grid: industries and uses as icon + label tiles (Lucide icons, no supplier wording).
+  Keys come from the product metafield custom.use_cases (list of text); when it is blank the theme fallback
+  snippets/pdp-info-data.liquid (generated from assets/pdp-info.json) is used. Labels: locales products.info.use.<key>.
+  @param {product} product - Product
+{% enddoc %}
+{%- liquid
+  assign keys = ''
+  for k in product.metafields.custom.use_cases.value
+    assign keys = keys | append: k | append: ','
+  endfor
+  if keys == ''
+    capture fallback
+      render 'pdp-info-data', product: product
+    endcapture
+    assign fallback = fallback | strip
+    assign fb_parts = fallback | split: '|'
+    assign keys = fb_parts[0]
+  endif
+  assign key_list = keys | split: ','
+  assign shown = 0
+-%}
+{%- capture tiles -%}
+  {%- for k in key_list -%}
+    {%- assign k = k | strip -%}
+    {%- if k == '' -%}{%- continue -%}{%- endif -%}
+    {%- capture lkey %}products.info.use.{{ k }}{% endcapture -%}
+    {%- assign label = lkey | t -%}
+    {%- if label contains 'translation missing' -%}{%- continue -%}{%- endif -%}
+    {%- assign shown = shown | plus: 1 -%}
+    <li class="puse__item puse__item--{{ forloop.index0 | modulo: 6 }}">
+      <span class="puse__ic">{% render 'pdp-use-case-icon', key: k %}</span>
+      <span class="puse__label">{{ label | escape }}</span>
+    </li>
+  {%- endfor -%}
+{%- endcapture -%}
+{%- if tiles contains '<li' -%}
+  <section class="puse" aria-labelledby="PUse-{{ product.id }}">
+    <h3 class="pinfo__h puse__h" id="PUse-{{ product.id }}">{{ 'products.info.uses_heading' | t }}</h3>
+    <ul class="puse__grid" role="list">{{ tiles }}</ul>
+  </section>
+{%- endif -%}
+{% stylesheet %}
+  .puse { margin-top: 2.4rem; padding-top: 2rem; border-top: 2px dashed rgba(0,0,0,.25); }
+  .puse__h { margin: 0 0 1.2rem; }
+  .puse__grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(15.5rem, 1fr)); gap: 1rem; }
+  .puse__item { display: flex; align-items: center; gap: 1.2rem; padding: 1rem 1.4rem 1rem 1rem; background: #fff; border: 2px solid #000; border-radius: 1.4rem; box-shadow: 3px 3px 0 #000; min-width: 0; }
+  .puse__ic { flex: none; display: grid; place-items: center; width: 4.4rem; height: 4.4rem; border: 2px solid #000; border-radius: 1.2rem; color: #000; background: var(--puse-bg, #F3E7EA); }
+  .puse__ic .pdp-ic { width: 2.4rem; height: 2.4rem; }
+  .puse__label { font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .puse__item--0 { --puse-bg: #67D3FB; }
+  .puse__item--1 { --puse-bg: #FEF956; }
+  .puse__item--2 { --puse-bg: #F7B6D2; }
+  .puse__item--3 { --puse-bg: #B9E8C9; }
+  .puse__item--4 { --puse-bg: #FFD2A3; }
+  .puse__item--5 { --puse-bg: #D9CCF5; }
+  @media (max-width: 749px) { .puse__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; } .puse__item { flex-direction: column; text-align: center; padding: 1.2rem .8rem; } .puse__label { font-size: 1.3rem; } }
+{% endstylesheet %}

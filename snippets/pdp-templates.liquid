@@ -1,0 +1,283 @@
+{% doc %}
+  Templates tab body: file setup specs for the selected size plus a downloadable template per size.
+  Data comes from the print profile / print spec metaobjects already used by the artwork uploader
+  (custom.print_profile, custom.print_spec; per-size print_spec.template_file, family template as fallback),
+  so the numbers here always match the uploader's fit check.
+  Products that sell several families (fold types, card shapes) can list them in the product metafield
+  custom.template_profiles (list of print profiles), else in the theme fallback assets/pdp-info.json
+  (template_profiles, "profile-handle:text" where the text picks the family from the selected options).
+  The wrapper carries data-swap="pinfo-templates" so it follows the selected variant.
+  @param {product} product - Product
+  @param {variant} variant - Selected variant
+{% enddoc %}
+{%- liquid
+  assign default_profile = product.metafields.custom.print_profile.value
+
+  comment
+    Families to show. Metafield list wins, then the theme fallback, else the product's own print profile.
+  endcomment
+  assign fam_tokens = ''
+  for fp in product.metafields.custom.template_profiles.value
+    assign fam_tokens = fam_tokens | append: fp.system.handle | append: ':,'
+  endfor
+  if fam_tokens == ''
+    capture fallback
+      render 'pdp-info-data', product: product
+    endcapture
+    assign fb_parts = fallback | strip | split: '|'
+    assign fam_tokens = fb_parts[2]
+  endif
+  assign families = fam_tokens | split: ','
+  assign multi = false
+  if families.size > 1
+    assign multi = true
+  elsif families.size == 1
+    assign only_tp = families[0] | split: ':'
+    assign only_profile = shop.metaobjects.print_profile[only_tp[0]]
+    if only_profile != blank
+      assign default_profile = only_profile
+    endif
+  endif
+
+  comment
+    Size of the selected variant: parse "2x3.5" / 24" x 81" from its Size option, then match a print spec in either orientation.
+  endcomment
+  assign sel_w = 0
+  assign sel_h = 0
+  assign sel_key = ''
+  assign sold_keys = '|'
+  for option in product.options_with_values
+    assign oname = option.name | downcase
+    if oname == 'size' or oname == 'tamaño' or oname == 'tamano'
+      assign raw = variant.options[forloop.index0] | downcase | remove: '"' | remove: ' '
+      assign dims = raw | split: 'x'
+      if dims.size == 2
+        assign sel_w = dims[0] | plus: 0
+        assign sel_h = dims[1] | plus: 0
+        assign sel_key = raw
+      endif
+      comment
+        Sizes we actually sell (keys like |2x3.5|). Only used to hide template sizes we do not offer.
+      endcomment
+      for ov in option.values
+        assign ovk = ov | downcase | remove: '"' | remove: ' '
+        assign ovd = ovk | split: 'x'
+        if ovd.size == 2
+          assign ovw = ovd[0] | plus: 0
+          assign ovh = ovd[1] | plus: 0
+          if ovw > 0 and ovh > 0
+            assign sold_keys = sold_keys | append: ovk | append: '|'
+          endif
+        endif
+      endfor
+    endif
+  endfor
+  assign vtext = variant.options | join: ' ' | downcase
+
+  comment
+    Active family + selected size spec. Variant override first; then the family picked by its text, matched by size.
+  endcomment
+  assign cur = variant.metafields.custom.print_spec.value
+  assign cur_handle = ''
+  assign active_family = ''
+  assign facts_profile = default_profile
+  if multi
+    assign facts_profile = nil
+    for tok in families
+      assign tp = tok | split: ':'
+      assign fprofile = shop.metaobjects.print_profile[tp[0]]
+      if fprofile == blank
+        continue
+      endif
+      if facts_profile == blank
+        assign facts_profile = fprofile
+      endif
+      assign when = tp[1] | default: '' | downcase
+      if active_family == '' and when != '' and vtext contains when
+        assign active_family = tp[0]
+        assign facts_profile = fprofile
+      endif
+    endfor
+  endif
+  if facts_profile == blank
+    assign facts_profile = default_profile
+  endif
+  assign match_profile = facts_profile
+  if multi and active_family == ''
+    assign match_profile = nil
+  endif
+  if cur != blank
+    assign cur_handle = cur.system.handle
+  elsif match_profile != blank and sel_w > 0 and sel_h > 0
+    for sz in match_profile.sizes.value
+      assign w = sz.trim_w_in.value | plus: 0
+      assign h = sz.trim_h_in.value | plus: 0
+      assign d1 = sel_w | minus: w | abs
+      assign d2 = sel_h | minus: h | abs
+      assign d3 = sel_w | minus: h | abs
+      assign d4 = sel_h | minus: w | abs
+      assign lk = sz.label.value | downcase | remove: '"' | remove: ' '
+      if d1 < 0.01 and d2 < 0.01
+        assign cur = sz
+      elsif d3 < 0.01 and d4 < 0.01
+        assign cur = sz
+      elsif lk == sel_key
+        assign cur = sz
+      endif
+      if cur != blank
+        assign cur_handle = cur.system.handle
+        break
+      endif
+    endfor
+  endif
+  if cur == blank and match_profile != blank and match_profile.sizes.value.size == 1 and multi == false
+    assign cur = match_profile.sizes.value.first
+    assign cur_handle = cur.system.handle
+  endif
+  assign product_spec = product.metafields.custom.print_spec.value | default: facts_profile.default_size.value
+  assign tiles_spec = cur | default: product_spec | default: facts_profile.sizes.value.first
+
+  assign family_tpl = facts_profile.template_url.value
+  if facts_profile.template_file.value != blank
+    assign family_tpl = facts_profile.template_file.value.url | default: family_tpl
+  endif
+  assign dpi = tiles_spec.warn_dpi.value | default: 300
+  assign color_mode = facts_profile.color_mode.value | default: 'CMYK'
+  assign bleed_side = tiles_spec.bleed_in.value | default: 0.0625 | plus: 0
+  assign safe_in = tiles_spec.safe_in.value | default: 0.125 | plus: 0
+  assign bleed_total = bleed_side | times: 2
+  assign cur_tpl = cur.template_file.value.url
+  assign formats = facts_profile.formats.value
+  if formats == blank
+    assign formats = tiles_spec.formats.value
+  endif
+-%}
+<div class="ptpl" data-swap="pinfo-templates" data-pdp-templates>
+  <p class="ptpl__intro">{{ 'products.info.tpl_intro' | t }}</p>
+
+  <ul class="ptpl__facts" role="list">
+    <li class="ptpl__fact">
+      <span class="ptpl__ic">{% render 'pdp-icon', name: 'scan', size: 22 %}</span>
+      <span class="ptpl__k">{{ 'products.info.tpl_resolution' | t }}</span>
+      <strong class="ptpl__v">{{ 'products.info.tpl_resolution_value' | t: dpi: dpi }}</strong>
+    </li>
+    <li class="ptpl__fact">
+      <span class="ptpl__ic">{% render 'pdp-icon', name: 'blend', size: 22 %}</span>
+      <span class="ptpl__k">{{ 'products.info.tpl_color' | t }}</span>
+      <strong class="ptpl__v">{{ color_mode | escape }}</strong>
+    </li>
+    <li class="ptpl__fact">
+      <span class="ptpl__ic">{% render 'pdp-icon', name: 'maximize', size: 22 %}</span>
+      <span class="ptpl__k">{{ 'products.info.tpl_bleed' | t }}</span>
+      <strong class="ptpl__v">
+        {%- if bleed_side > 0 -%}
+          {%- capture b_total %}{% render 'pdp-num', value: bleed_total %}{% endcapture -%}
+          {%- capture b_side %}{% render 'pdp-num', value: bleed_side %}{% endcapture -%}
+          {{ 'products.info.tpl_bleed_value' | t: total: b_total, side: b_side }}
+        {%- else -%}
+          {{ 'products.info.tpl_no_bleed' | t }}
+        {%- endif -%}
+      </strong>
+    </li>
+    {%- if safe_in > 0 -%}
+      {%- capture s_in %}{% render 'pdp-num', value: safe_in %}{% endcapture -%}
+      <li class="ptpl__fact">
+        <span class="ptpl__ic">{% render 'pdp-icon', name: 'square-dashed', size: 22 %}</span>
+        <span class="ptpl__k">{{ 'products.info.tpl_safe' | t }}</span>
+        <strong class="ptpl__v">{{ 'products.info.tpl_safe_value' | t: safe: s_in }}</strong>
+      </li>
+    {%- endif -%}
+    {%- if formats != blank -%}
+      <li class="ptpl__fact">
+        <span class="ptpl__ic">{% render 'pdp-icon', name: 'file-type', size: 22 %}</span>
+        <span class="ptpl__k">{{ 'products.info.tpl_formats' | t }}</span>
+        <strong class="ptpl__v">
+          {%- for f in formats -%}
+            {{ f | upcase }}{% if f == 'PDF' %} ({{ 'products.info.tpl_recommended' | t }}){% endif %}{% unless forloop.last %}, {% endunless %}
+          {%- endfor -%}
+        </strong>
+      </li>
+    {%- endif -%}
+  </ul>
+
+  {%- if cur != blank and cur_tpl == blank -%}
+    {%- assign cur_tpl = family_tpl -%}
+  {%- endif -%}
+  {%- if cur_tpl != blank and cur != blank -%}
+    {%- assign cur_label = cur.label.value -%}
+    <p class="ptpl__cta">
+      <a class="button ptpl__btn" href="{{ cur_tpl }}" target="_blank" rel="noopener" data-pdp-template-link>
+        {% render 'pdp-icon', name: 'download', size: 20 %}
+        <span>
+          {%- if cur_label != blank -%}
+            {{ 'products.info.tpl_download_size' | t: size: cur_label }}
+          {%- else -%}
+            {{ 'products.info.tpl_download' | t }}
+          {%- endif -%}
+        </span>
+      </a>
+    </p>
+  {%- elsif multi == false and family_tpl != blank -%}
+    <p class="ptpl__cta">
+      <a class="button ptpl__btn" href="{{ family_tpl }}" target="_blank" rel="noopener" data-pdp-template-link>
+        {% render 'pdp-icon', name: 'download', size: 20 %}
+        <span>{{ 'products.info.tpl_download_family' | t }}</span>
+      </a>
+    </p>
+  {%- elsif multi == false -%}
+    <p class="ptpl__none">{{ 'products.info.tpl_no_template' | t }}</p>
+  {%- endif -%}
+
+  {%- capture family_html -%}
+    {%- if multi -%}
+      {%- for tok in families -%}
+        {%- assign tp = tok | split: ':' -%}
+        {%- assign fprofile = shop.metaobjects.print_profile[tp[0]] -%}
+        {%- if fprofile == blank -%}{%- continue -%}{%- endif -%}
+        {%- assign is_active = false -%}
+        {%- if tp[0] == active_family -%}{%- assign is_active = true -%}{%- endif -%}
+        {% render 'pdp-template-family', profile: fprofile, cur_handle: cur_handle, active: is_active, heading: true, sold: sold_keys %}
+      {%- endfor -%}
+    {%- elsif default_profile != blank -%}
+      {% render 'pdp-template-family', profile: default_profile, cur_handle: cur_handle, active: true, heading: false, sold: sold_keys %}
+    {%- endif -%}
+  {%- endcapture -%}
+  {%- if family_html contains 'ptpl__family' -%}
+    <h3 class="pinfo__h ptpl__h">{{ 'products.info.tpl_sizes' | t }}</h3>
+    {{ family_html }}
+  {%- endif -%}
+
+  <p class="pspec__fine">{{ 'products.info.tpl_help' | t }}</p>
+</div>
+{% stylesheet %}
+  .ptpl__intro { margin: 0 0 1.4rem; }
+  .ptpl__facts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
+  .ptpl__fact { display: grid; grid-template-columns: auto 1fr; grid-template-areas: "ic k" "ic v"; column-gap: 1.2rem; align-items: center; padding: 1rem 1.4rem 1rem 1rem; background: #fff; border: 2px solid #000; border-radius: 1.4rem; box-shadow: 3px 3px 0 #000; }
+  .ptpl__ic { grid-area: ic; display: grid; place-items: center; width: 4.4rem; height: 4.4rem; border: 2px solid #000; border-radius: 1.2rem; background: #67D3FB; }
+  .ptpl__fact:nth-child(2n) .ptpl__ic { background: #FEF956; }
+  .ptpl__fact:nth-child(3n) .ptpl__ic { background: #F7B6D2; }
+  .ptpl__k { grid-area: k; font-size: 1.3rem; opacity: .75; }
+  .ptpl__v { grid-area: v; line-height: 1.3; overflow-wrap: anywhere; }
+  .ptpl__cta { margin: 1.8rem 0 0; }
+  .ptpl__btn { display: inline-flex; align-items: center; gap: .8rem; text-decoration: none; }
+  .ptpl__none { margin: 1.4rem 0 0; font-weight: 700; }
+  .ptpl__h { margin-top: 2.4rem; }
+  .ptpl__family + .ptpl__family { margin-top: 1.6rem; }
+  .ptpl__fname { margin: 0 0 .6rem; font-size: 1.4rem; text-transform: uppercase; letter-spacing: .06em; }
+  .ptpl__sizes { display: grid; gap: .8rem; max-height: 44rem; overflow: auto; padding: .4rem .6rem 1rem .2rem; }
+  .ptpl__size { background: #fff; border: 2px solid #000; border-radius: 1.2rem; }
+  .ptpl__size--cur { background: #FFFBD1; box-shadow: 3px 3px 0 #000; }
+  .ptpl__size summary { display: flex; align-items: center; gap: 1rem; padding: .9rem 1.4rem; cursor: pointer; list-style: none; font-weight: 700; }
+  .ptpl__size summary::-webkit-details-marker { display: none; }
+  .ptpl__size summary .pdp-ic { margin-left: auto; transition: rotate .15s; flex: none; }
+  .ptpl__size[open] summary .pdp-ic { rotate: 180deg; }
+  .ptpl__size summary:focus-visible { outline: 2px solid #000; outline-offset: -4px; border-radius: 1rem; }
+  .ptpl__badge { padding: .1rem .9rem; background: #B9E8C9; border: 2px solid #000; border-radius: 999px; font-size: 1.2rem; }
+  .ptpl__sbody { padding: 0 1.4rem 1.2rem; display: grid; gap: 1rem; }
+  .ptpl__dl { margin: 0; display: grid; gap: .4rem; }
+  .ptpl__dl div { display: flex; justify-content: space-between; gap: 1.6rem; border-bottom: 1px dashed rgba(0,0,0,.25); padding-bottom: .4rem; }
+  .ptpl__dl dt { opacity: .75; }
+  .ptpl__dl dd { margin: 0; font-weight: 700; text-align: right; }
+  .ptpl__dl-link { display: inline-flex; align-items: center; gap: .6rem; font-weight: 700; width: fit-content; }
+  @media (prefers-reduced-motion: reduce) { .ptpl__size summary .pdp-ic { transition: none; } }
+{% endstylesheet %}

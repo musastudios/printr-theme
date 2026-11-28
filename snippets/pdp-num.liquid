@@ -1,0 +1,15 @@
+{% doc %}
+  Prints a number without a trailing ".0" (2.0 -> 2, 0.0625 -> 0.0625). Capture the output.
+  @param {number} value - Number or numeric string
+  @example
+  {% capture w %}{% render 'pdp-num', value: spec.trim_w_in.value %}{% endcapture %}
+{% enddoc %}
+{%- liquid
+  assign n = value | plus: 0
+  assign f = n | floor
+  if n == f
+    echo f
+  else
+    echo n | round: 4
+  endif
+-%}

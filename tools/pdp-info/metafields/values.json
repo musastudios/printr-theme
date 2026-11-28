@@ -1,0 +1,557 @@
+{
+  "100lb-gloss-postcard": {
+    "use_cases": [
+      "retail",
+      "real_estate",
+      "restaurants",
+      "grand_opening",
+      "events",
+      "fitness"
+    ]
+  },
+  "10mm-coroplast-sign": {
+    "use_cases": [
+      "contractors",
+      "real_estate",
+      "political",
+      "events",
+      "retail",
+      "signage"
+    ]
+  },
+  "14pt-postcard": {
+    "use_cases": [
+      "retail",
+      "real_estate",
+      "restaurants",
+      "events",
+      "healthcare",
+      "nonprofit"
+    ]
+  },
+  "16pt-postcard": {
+    "use_cases": [
+      "real_estate",
+      "retail",
+      "events",
+      "restaurants",
+      "education",
+      "nonprofit"
+    ]
+  },
+  "18pt-postcard": {
+    "use_cases": [
+      "real_estate",
+      "finance",
+      "creative",
+      "retail",
+      "luxury",
+      "events"
+    ]
+  },
+  "aluminum-sign": {
+    "use_cases": [
+      "real_estate",
+      "contractors",
+      "signage",
+      "corporate",
+      "auto",
+      "healthcare"
+    ]
+  },
+  "ap-mens-ls-tee-front": {
+    "use_cases": [
+      "sports",
+      "events",
+      "education",
+      "restaurants",
+      "corporate",
+      "nonprofit"
+    ]
+  },
+  "ap-mens-ls-tee-front-back": {
+    "use_cases": [
+      "sports",
+      "events",
+      "education",
+      "restaurants",
+      "corporate",
+      "nonprofit"
+    ]
+  },
+  "ap-mens-premium-tee-front": {
+    "use_cases": [
+      "sports",
+      "events",
+      "education",
+      "restaurants",
+      "corporate",
+      "nonprofit"
+    ]
+  },
+  "ap-mens-premium-tee-front-back": {
+    "use_cases": [
+      "sports",
+      "events",
+      "education",
+      "restaurants",
+      "corporate",
+      "nonprofit"
+    ]
+  },
+  "ap-mens-ss-tee-front": {
+    "use_cases": [
+      "sports",
+      "events",
+      "education",
+      "restaurants",
+      "corporate",
+      "nonprofit"
+    ]
+  },
+  "ap-mens-ss-tee-front-back": {
+    "use_cases": [
+      "sports",
+      "events",
+      "education",
+      "restaurants",
+      "corporate",
+      "nonprofit"
+    ]
+  },
+  "ap-mens-tank-front": {
+    "use_cases": [
+      "fitness",
+      "events",
+      "sports",
+      "beauty",
+      "restaurants",
+      "retail"
+    ]
+  },
+  "ap-mens-tank-front-back": {
+    "use_cases": [
+      "fitness",
+      "events",
+      "sports",
+      "beauty",
+      "restaurants",
+      "retail"
+    ]
+  },
+  "ap-womens-premium-tee-front": {
+    "use_cases": [
+      "sports",
+      "events",
+      "education",
+      "restaurants",
+      "corporate",
+      "nonprofit"
+    ]
+  },
+  "ap-womens-premium-tee-front-back": {
+    "use_cases": [
+      "sports",
+      "events",
+      "education",
+      "restaurants",
+      "corporate",
+      "nonprofit"
+    ]
+  },
+  "bc-dual-raised-2-x-3-5-us-standard": {
+    "use_cases": [
+      "corporate",
+      "retail",
+      "real_estate",
+      "legal",
+      "finance",
+      "interior_design"
+    ],
+    "template_profiles": [
+      "dual-raised-business-cards"
+    ]
+  },
+  "bc-raised-foil-2-x-3-5-us-standard": {
+    "use_cases": [
+      "corporate",
+      "retail",
+      "real_estate",
+      "home_services",
+      "finance",
+      "creative"
+    ],
+    "template_profiles": [
+      "raised-foil-business-cards"
+    ]
+  },
+  "bc-raised-spot-uv-2-x-3-5-us-standard": {
+    "use_cases": [
+      "real_estate",
+      "legal",
+      "finance",
+      "retail",
+      "photography",
+      "interior_design"
+    ],
+    "template_profiles": [
+      "raised-spot-uv-business-cards"
+    ]
+  },
+  "black-edge-business-card": {
+    "use_cases": [
+      "real_estate",
+      "legal",
+      "creative",
+      "retail",
+      "travel",
+      "interior_design"
+    ]
+  },
+  "blockout-vinyl-banner": {
+    "use_cases": [
+      "trade_shows",
+      "sports",
+      "events",
+      "political",
+      "retail",
+      "grand_opening"
+    ]
+  },
+  "bn-ret-dlx-ds-33x80": {
+    "use_cases": [
+      "trade_shows",
+      "retail",
+      "corporate",
+      "education",
+      "healthcare",
+      "events"
+    ]
+  },
+  "bn-ret-dlx-ss-33x80": {
+    "use_cases": [
+      "trade_shows",
+      "retail",
+      "corporate",
+      "education",
+      "healthcare",
+      "events"
+    ]
+  },
+  "brochures": {
+    "use_cases": [
+      "real_estate",
+      "legal",
+      "finance",
+      "retail",
+      "contractors",
+      "travel",
+      "interior_design",
+      "healthcare"
+    ],
+    "template_profiles": [
+      "flat-flyers-brochures",
+      "tri-fold-brochures",
+      "half-fold-brochures"
+    ]
+  },
+  "brown-kraft-business-card": {
+    "use_cases": [
+      "real_estate",
+      "contractors",
+      "creative",
+      "restaurants",
+      "retail",
+      "corporate"
+    ]
+  },
+  "bumper-stickers": {
+    "use_cases": [
+      "political",
+      "auto",
+      "sports",
+      "nonprofit",
+      "events",
+      "retail"
+    ],
+    "template_profiles": [
+      "adhesive-vinyl-bumper-sticker"
+    ]
+  },
+  "business-card": {
+    "use_cases": [
+      "finance",
+      "retail",
+      "real_estate",
+      "education",
+      "nonprofit",
+      "contractors"
+    ]
+  },
+  "coroplast-yard-sign": {
+    "use_cases": [
+      "political",
+      "real_estate",
+      "contractors",
+      "home_services",
+      "nonprofit",
+      "events"
+    ]
+  },
+  "feather-flag": {
+    "use_cases": [
+      "grand_opening",
+      "retail",
+      "events",
+      "real_estate",
+      "auto",
+      "sports"
+    ],
+    "shape": "feather"
+  },
+  "flyers-brochures-shipping-included": {
+    "use_cases": [
+      "real_estate",
+      "restaurants",
+      "retail",
+      "events",
+      "education",
+      "nonprofit"
+    ]
+  },
+  "foam-core-sign": {
+    "use_cases": [
+      "trade_shows",
+      "events",
+      "retail",
+      "real_estate",
+      "education",
+      "restaurants"
+    ]
+  },
+  "foil-business-card": {
+    "use_cases": [
+      "real_estate",
+      "luxury",
+      "concierge",
+      "legal",
+      "finance",
+      "interior_design"
+    ]
+  },
+  "fold-over-business-card": {
+    "use_cases": [
+      "real_estate",
+      "contractors",
+      "legal",
+      "photography",
+      "retail",
+      "travel"
+    ]
+  },
+  "led-frame-displays": {
+    "use_cases": [
+      "retail",
+      "restaurants",
+      "trade_shows",
+      "hospitality",
+      "real_estate",
+      "healthcare"
+    ]
+  },
+  "linen-business-card": {
+    "use_cases": [
+      "real_estate",
+      "interior_design",
+      "photography",
+      "retail",
+      "travel",
+      "finance"
+    ]
+  },
+  "mesh-banner": {
+    "use_cases": [
+      "contractors",
+      "events",
+      "sports",
+      "retail",
+      "real_estate",
+      "auto"
+    ]
+  },
+  "natural-business-card": {
+    "use_cases": [
+      "corporate",
+      "retail",
+      "real_estate",
+      "education",
+      "nonprofit",
+      "stationery"
+    ]
+  },
+  "painted-edge-business-card": {
+    "use_cases": [
+      "creative",
+      "luxury",
+      "interior_design",
+      "beauty",
+      "retail",
+      "events"
+    ]
+  },
+  "pearl-business-card": {
+    "use_cases": [
+      "corporate",
+      "retail",
+      "real_estate",
+      "nonprofit",
+      "gifts",
+      "creative"
+    ]
+  },
+  "plastic-business-card": {
+    "use_cases": [
+      "retail",
+      "hospitality",
+      "events",
+      "gifts",
+      "beauty",
+      "fitness"
+    ]
+  },
+  "pole-flag": {
+    "use_cases": [
+      "grand_opening",
+      "retail",
+      "real_estate",
+      "auto",
+      "events",
+      "restaurants"
+    ],
+    "shape": "rectangle"
+  },
+  "pvc-sign": {
+    "use_cases": [
+      "retail",
+      "signage",
+      "events",
+      "corporate",
+      "healthcare",
+      "restaurants"
+    ]
+  },
+  "retractable-banner-stand": {
+    "use_cases": [
+      "trade_shows",
+      "retail",
+      "corporate",
+      "education",
+      "healthcare",
+      "events"
+    ]
+  },
+  "silk-business-card": {
+    "use_cases": [
+      "corporate",
+      "retail",
+      "real_estate",
+      "finance",
+      "creative",
+      "travel"
+    ]
+  },
+  "silk-postcard": {
+    "use_cases": [
+      "corporate",
+      "retail",
+      "real_estate",
+      "finance",
+      "creative",
+      "stationery"
+    ]
+  },
+  "specialty-business-card": {
+    "use_cases": [
+      "real_estate",
+      "retail",
+      "legal",
+      "finance",
+      "healthcare",
+      "creative"
+    ],
+    "template_profiles": [
+      "plastic-business-cards",
+      "circle-business-cards",
+      "leaf-business-cards",
+      "magnet-business-cards",
+      "oval-business-cards"
+    ]
+  },
+  "sticker": {
+    "use_cases": [
+      "retail",
+      "gifts",
+      "events",
+      "beauty",
+      "real_estate",
+      "political"
+    ],
+    "template_profiles": [
+      "standard-stickers",
+      "rectangle-stickers",
+      "round-stickers",
+      "round-corner-stickers"
+    ]
+  },
+  "suede-business-card": {
+    "use_cases": [
+      "real_estate",
+      "luxury",
+      "concierge",
+      "legal",
+      "finance",
+      "interior_design"
+    ]
+  },
+  "tablecloths": {
+    "use_cases": [
+      "trade_shows",
+      "events",
+      "retail",
+      "restaurants",
+      "nonprofit",
+      "education"
+    ]
+  },
+  "tear-resistant-business-card": {
+    "use_cases": [
+      "contractors",
+      "real_estate",
+      "restaurants",
+      "retail",
+      "insurance",
+      "finance"
+    ]
+  },
+  "teardrop-flag": {
+    "use_cases": [
+      "grand_opening",
+      "retail",
+      "events",
+      "auto",
+      "restaurants",
+      "sports"
+    ],
+    "shape": "teardrop"
+  },
+  "vinyl-banner": {
+    "use_cases": [
+      "events",
+      "retail",
+      "grand_opening",
+      "sports",
+      "nonprofit",
+      "restaurants"
+    ]
+  }
+}

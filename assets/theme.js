@@ -280,7 +280,7 @@ class VariantPicker extends HTMLElement {
         doc = await load(ids);
       }
       const variantId = doc.querySelector('[data-selected-variant]')?.dataset.selectedVariant;
-      ['[data-swap="price"]', '[data-swap="tiers"]', '[data-swap="buy"]', '[data-swap="picker"]', '[data-swap="media"]', '[data-swap="sku"]', '[data-swap="turnaround"]'].forEach((sel) => {
+      ['[data-swap="price"]', '[data-swap="tiers"]', '[data-swap="buy"]', '[data-swap="picker"]', '[data-swap="media"]', '[data-swap="sku"]', '[data-swap="turnaround"]', '[data-swap="pinfo-specs"]', '[data-swap="pinfo-templates"]'].forEach((sel) => {
         const a = root.querySelector(sel); const b = doc.querySelector(sel);
         if (a && b) a.replaceWith(b);
       });

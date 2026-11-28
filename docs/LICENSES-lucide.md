@@ -2,6 +2,8 @@
 
 Inline SVG icons in `snippets/au-icon.liquid` and `assets/artwork-uploader.js` (ICONS map) are copied from **lucide-static v1.61.0** (npm). Icons used: rectangle-horizontal, rotate-cw, scan, undo-2, zoom-in, zoom-out, ruler, scissors, search, blend, rotate-ccw, sliders-horizontal, chevron-down, flip-horizontal-2, box, upload, replace, trash-2, file-image, circle-check, triangle-alert, circle-x, circle-dashed, loader-circle, download, clock, check, x, eye, move, info.
 
+The product-page info tabs (`snippets/pdp-icon.liquid`) inline more icons from the same release: blend, briefcase, calendar-days, camera, car, chevron-down, circle-check, clock, concierge-bell, download, dumbbell, file-text, file-type, gem, gift, graduation-cap, hard-hat, heart-handshake, hotel, house, info, landmark, layers, maximize, megaphone, notebook-pen, palette, party-popper, plane, presentation, ruler, scale, scan, scissors, shield-check, signpost, sofa, sparkles, square-dashed, stethoscope, store, trophy, utensils-crossed, vote, wrench, zap.
+
 ```
 ISC License
 

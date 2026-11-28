@@ -1,0 +1,10 @@
+{
+  "name": "printr-pdp-info-tests",
+  "version": "1.0.0",
+  "scripts": {
+    "generate": "node generate.mjs",
+    "test": "node test.mjs"
+  },
+  "type": "module",
+  "private": true
+}
