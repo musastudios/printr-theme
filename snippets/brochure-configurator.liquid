@@ -138,7 +138,7 @@
       assign bc_heading = 'products.product.configurator.heading' | t: product: product.title
     endif
   -%}
-  <h2 class="bc__heading slug" data-heading-source="{{ bc_heading_src }}">{{ bc_heading | escape }}</h2>
+  <h2 class="bc__heading slug" data-heading-source="{{ bc_heading_src }}">{{ bc_heading | escape_once }}</h2>
   <div class="bc-card">
     <div class="bc-sec">
       <h3 class="bc-sec__title">{% render 'au-icon', name: 'settings-2', size: 18 %}{{ 'products.product.configurator.specs' | t }}</h3>
