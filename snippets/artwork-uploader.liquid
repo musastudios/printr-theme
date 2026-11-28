@@ -28,7 +28,14 @@
   assign bleed = mf.bleed_in.value | default: block.settings.bleed_in | default: 0.125
   assign safe = mf.safe_in.value | default: block.settings.safe_in | default: 0.125
   assign min_dpi = mf.min_dpi.value | default: 300
-  assign max_mb = block.settings.max_mb | default: 20
+  assign max_mb = block.settings.max_mb | default: 25
+  assign intake_url = settings.artwork_intake_url | strip
+  # R2 intake: 25 MB per file (owner decision). Native Shopify file properties top out at 20 MB.
+  if intake_url == blank
+    assign max_mb = max_mb | at_most: 20
+  else
+    assign max_mb = 25
+  endif
   assign trim_w = mf.trim_width_in.value | default: 0
   assign trim_h = mf.trim_height_in.value | default: 0
   assign size_index = -1
@@ -48,6 +55,7 @@
   data-safe="{{ safe }}"
   data-min-dpi="{{ min_dpi }}"
   data-max-mb="{{ max_mb }}"
+  {%- if intake_url != blank %} data-intake-url="{{ intake_url | escape }}" data-intake-key="{{ settings.artwork_turnstile_site_key | escape }}"{% endif %}
   data-trim-w="{{ trim_w }}"
   data-trim-h="{{ trim_h }}"
   data-size-index="{{ size_index }}"
@@ -256,6 +264,12 @@
       "prop_warn": {{ 'artwork.prop_warn' | t | json }},
       "prop_err": {{ 'artwork.prop_err' | t | json }},
       "prop_accepted": {{ 'artwork.prop_accepted' | t | json }},
+      "original_saved": {{ 'artwork.original_saved' | t | json }},
+      "badge_sending": {{ 'artwork.badge_sending' | t | json }},
+      "next_uploading": {{ 'artwork.next_uploading' | t | json }},
+      "intake_rejected": {{ 'artwork.intake_rejected' | t | json }},
+      "intake_failed": {{ 'artwork.intake_failed' | t | json }},
+      "prop_ref": {{ 'artwork.prop_ref' | t | json }},
       "approve_why": {{ 'artwork.approve_why' | t | json }}
     }
   </script>
@@ -390,6 +404,14 @@
         <input type="hidden" name="properties[Artwork check]" form="{{ form_id }}" data-au-prop="summary" disabled>
         <input type="hidden" name="properties[Artwork placement]" form="{{ form_id }}" data-au-prop="fit" disabled>
         <input type="hidden" name="properties[_preflight]" form="{{ form_id }}" data-au-prop="raw" disabled>
+        {%- if intake_url != blank -%}
+          <input type="hidden" name="properties[Artwork Front]" form="{{ form_id }}" data-au-prop="file_front" disabled>
+          <input type="hidden" name="properties[Artwork Back]" form="{{ form_id }}" data-au-prop="file_back" disabled>
+          <input type="hidden" name="properties[Artwork Front preview]" form="{{ form_id }}" data-au-prop="preview_front" disabled>
+          <input type="hidden" name="properties[Artwork Back preview]" form="{{ form_id }}" data-au-prop="preview_back" disabled>
+          <input type="hidden" name="properties[_artwork_ids]" form="{{ form_id }}" data-au-prop="ids" disabled>
+          <div class="au__ts" data-au-ts></div>
+        {%- endif -%}
       </section>
 
       <section class="au__stage" aria-label="{{ 'artwork.preview' | t }}">

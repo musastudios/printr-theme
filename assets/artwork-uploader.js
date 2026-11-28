@@ -1,6 +1,7 @@
 /* PRINTR artwork uploader + client-side preflight (no framework).
- * Files travel to Shopify as native line item property file inputs (properties[Artwork Front|Back])
- * associated with the product form via the `form` attribute. */
+ * With an intake URL (Theme settings → Artwork uploads) originals go to Cloudflare R2 untouched and the cart line only
+ * carries name/size/ref + a small preview. Without one (or if the intake fails) files travel as native line item
+ * property file inputs (properties[Artwork Front|Back]) associated with the product form via the `form` attribute. */
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
 const PDFJS_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 const ALL_EXT = ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'eps'];
@@ -26,6 +27,67 @@ function toItems(fd) {
   }
   let n = 0; while (fd.has(`items[${n}][id]`)) n++;
   return n;
+}
+/* ---------- original-file intake: Cloudflare R2 via the artwork Worker ----------
+ * Originals go up untouched (multipart, SHA-256 checked on both ends); Shopify only gets name, size, ref and a
+ * small preview. Any network/service failure falls back to the native file input (Shopify upload, <= 20 MB). */
+const TS_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+let tsPromise;
+const loadTurnstile = () => (tsPromise ||= new Promise((res, rej) => {
+  if (window.turnstile) return res(window.turnstile);
+  const s = document.createElement('script'); s.src = TS_SRC; s.async = true; s.onload = () => res(window.turnstile); s.onerror = () => { tsPromise = null; rej(new Error('turnstile_load')); };
+  document.head.append(s);
+}));
+const FATAL = ['bad_extension', 'content_mismatch', 'unrecognised_content', 'too_large', 'empty_file'];
+class IntakeError extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; this.fatal = FATAL.includes(code); } }
+const hexOf = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+export class Intake {
+  constructor(url, siteKey, host) { this.url = url.replace(/\/+$/, ''); this.siteKey = siteKey; this.host = host; this.session = null; this.exp = 0; }
+  async post(path, body) {
+    let r; try { r = await fetch(`${this.url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { throw new IntakeError('network', 0); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new IntakeError(j.error || `http_${r.status}`, r.status);
+    return j;
+  }
+  /** Invisible Turnstile (shows a challenge only when Cloudflare needs one). */
+  async token() {
+    const ts = await loadTurnstile();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new IntakeError('turnstile_timeout', 0)), 30000);
+      if (this.wid !== undefined) { try { ts.remove(this.wid); } catch (e) { /* gone */ } }
+      this.wid = ts.render(this.host, { sitekey: this.siteKey, appearance: 'interaction-only', action: 'artwork', callback: (t) => { clearTimeout(timer); resolve(t); }, 'error-callback': () => { clearTimeout(timer); reject(new IntakeError('turnstile_failed', 0)); } });
+    });
+  }
+  async ensureSession(extra) {
+    if (this.session && this.exp > Date.now() + 60000) return this.session;
+    const j = await this.post('/v1/session', { turnstile: await this.token(), ...(extra || {}) });
+    this.session = j.session; this.exp = Date.now() + 2 * 3600 * 1000; this.last = j; return j.session;
+  }
+  /** Upload one File; onProgress(0..100). Returns the server's file record. */
+  async upload(file, meta, onProgress, ctl) {
+    const sha256 = hexOf(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+    if (ctl.cancelled) throw new IntakeError('cancelled', 0);
+    const session = await this.ensureSession();
+    const init = await this.post('/v1/uploads', { session, name: file.name, size: file.size, sha256, ...meta });
+    ctl.token = init.token; const parts = []; let sent = 0;
+    for (let n = 1; n <= init.parts; n++) {
+      const chunk = file.slice((n - 1) * init.partSize, n * init.partSize);
+      const etag = await new Promise((resolve, reject) => {
+        const x = new XMLHttpRequest(); ctl.xhr = x;
+        x.open('PUT', `${this.url}/v1/uploads/part?t=${encodeURIComponent(init.token)}&n=${n}`);
+        x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.min(99, Math.round(((sent + e.loaded) / file.size) * 100))); };
+        x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* not json */ } if (x.status === 200 && j.etag) resolve(j.etag); else reject(new IntakeError(j.error || `http_${x.status}`, x.status)); };
+        x.onerror = () => reject(new IntakeError('network', 0)); x.onabort = () => reject(new IntakeError('cancelled', 0));
+        x.send(chunk);
+      });
+      sent += chunk.size; parts.push({ partNumber: n, etag });
+    }
+    await ctl.ready; // preview/preflight done -> thumbnail + numbers for the admin email
+    const done = await this.post('/v1/uploads/complete', { token: init.token, parts, client: ctl.client?.(), thumb: ctl.thumb?.() });
+    onProgress(100);
+    return { ...done.file, sha256: done.file.sha256 };
+  }
+  abort(ctl) { ctl.cancelled = true; ctl.xhr?.abort(); if (ctl.token) this.post('/v1/uploads/abort', { token: ctl.token }).catch(() => {}); }
 }
 const BRIEF_PROP = 'Brief after checkout (Design Service)';
 
@@ -170,6 +232,8 @@ class ArtworkUploader extends HTMLElement {
       sizeIndex: parseInt(this.dataset.sizeIndex, 10)
     };
     this.base = { ...this.cfg };
+    const iu = this.dataset.intakeUrl;
+    if (iu && /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(iu) && this.dataset.intakeKey && window.crypto?.subtle) this.intake = new Intake(iu, this.dataset.intakeKey, this.querySelector('[data-au-ts]'));
     this.dialog = $('dialog'); this.canvas = $('[data-au-canvas]'); this.ctx = this.canvas.getContext('2d');
     this.wrap = $('[data-au-wrap]'); this.drop = $('[data-au-drop]');
     this.state = { front: this.blankSide(), back: this.blankSide() };
@@ -525,14 +589,60 @@ class ArtworkUploader extends HTMLElement {
     t.checked = true; this.mode = 'later'; this.update(); this.dialog.close();
   }
 
+  /* ---------- original file -> R2 (see Intake) ---------- */
+  /** Page-provided session (post-order upload page: order already verified there). */
+  useSession(session, meta) { if (!this.intake) return; this.intake.session = session; this.intake.exp = Date.now() + 2 * 3600 * 1000; this.intakeMeta = meta || {}; }
+  variantLabel() { return (this.variantOptions || []).join(' / '); }
+  nativeName(side) { return `properties[Artwork ${side === 'front' ? 'Front' : 'Back'}]`; }
+  stopOriginal(side) {
+    const s = this.state[side]; if (s?.ctl && s.remote?.phase === 'uploading') this.intake?.abort(s.ctl);
+    const inp = this.input(side); if (inp && !this.intake) inp.setAttribute('name', this.nativeName(side));
+  }
+  thumbJpeg(s) {
+    if (!s.source || !s.pxW) return null;
+    const k = Math.min(1, 480 / Math.max(s.pxW, s.pxH)); const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(s.pxW * k)); c.height = Math.max(1, Math.round(s.pxH * k));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(s.source, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+  async sendOriginal(side, s, file) {
+    const inp = this.input(side);
+    if (!this.intake) { inp.setAttribute('name', this.nativeName(side)); return; }
+    // The original goes to R2; the native input must not also post it to Shopify.
+    inp.removeAttribute('name');
+    s.remote = { phase: 'uploading', p: 0 };
+    s.ctl.client = () => ({ dpi: s.dpi || undefined, color: s.color ? String(s.color).toUpperCase() : undefined, pxW: s.pxW || undefined, pxH: s.pxH || undefined, pages: s.pdf?.pages, check: this.sideCheck(side) });
+    s.ctl.thumb = () => this.thumbJpeg(s);
+    const meta = { side, product: this.intakeMeta?.product || this.dataset.productTitle || '', variant: this.intakeMeta?.variant || this.variantLabel() };
+    try {
+      const f = await this.intake.upload(file, meta, (p) => { s.remote.p = p; this.renderProgress(); }, s.ctl);
+      if (this.state[side] !== s) return;
+      s.remote = { phase: 'done', ...f };
+      this.announce(fmt(this.t.original_saved, { side: this.t[side], ref: f.ref }));
+    } catch (e) {
+      if (this.state[side] !== s || e.code === 'cancelled') return;
+      console.warn('[artwork-intake]', e.code);
+      if (e.fatal) s.remote = { phase: 'rejected', code: e.code };
+      else if (file.size <= 20 * 1048576) { s.remote = { phase: 'fallback', code: e.code }; inp.setAttribute('name', this.nativeName(side)); }
+      else s.remote = { phase: 'failed', code: e.code };
+      if (s.phase === 'done') this.analyze(side, false);
+    }
+    this.update(); this.autoGuide();
+  }
+  sideCheck(side) {
+    const iss = this.state[side].issues; const e = iss.filter((i) => i.level === 'error').length; const w = iss.filter((i) => i.level === 'warning').length;
+    return e ? `${e} error(s)` : w ? `${w} warning(s)${this.querySelector('[data-au-confirm]')?.checked ? ', accepted by customer' : ''}` : 'OK';
+  }
+  get uploading() { return (this.cfg.sides === 2 ? SIDES : ['front']).some((k) => this.state[k].remote?.phase === 'uploading'); }
+
   /* ---------- file intake ---------- */
   removeFile(side) {
-    this.resetApproval();
+    this.resetApproval(); this.stopOriginal(side);
     const inp = this.input(side); inp.value = ''; this.state[side] = this.blankSide(); this.update();
     (this.querySelector(`[data-au-tile="${side}"] .au-dz input`) || inp).focus();
   }
   cancelUpload(side, silent) {
-    const s = this.state[side]; s.reader?.abort(); s.cancelled = true;
+    const s = this.state[side]; s.reader?.abort(); s.cancelled = true; this.stopOriginal(side);
     this.input(side).value = ''; this.state[side] = this.blankSide();
     if (!silent) { this.update(); this.querySelector('[data-au-browse]').focus(); }
   }
@@ -546,18 +656,21 @@ class ArtworkUploader extends HTMLElement {
     });
   }
   async onFile(side, file) {
-    this.resetApproval();
+    this.resetApproval(); this.stopOriginal(side);
     const s = this.blankSide(); this.state[side] = s; s.file = file || null;
     if (!file) return this.update();
     if (this.active !== side) this.tab(side);
     s.ext = (file.name.split('.').pop() || '').toLowerCase();
     if (!this.cfg.formats.includes(s.ext)) { s.phase = 'done'; s.issues = [this.issue('error', 'bad_format', { name: file.name, formats: this.cfg.formats.filter((f) => f !== 'jpeg' && f !== 'tiff').join(', ').toUpperCase() })]; return this.update(); }
     if (file.size > this.cfg.maxBytes) { s.phase = 'done'; s.issues = [this.issue('error', 'too_large', { name: file.name, size: r2(file.size / 1048576), max: r2(this.cfg.maxBytes / 1048576) })]; return this.update(); }
-    s.phase = 'uploading'; this.update();
+    s.phase = 'uploading';
+    let ready; s.ctl = { ready: new Promise((r) => { ready = r; }) };
+    this.sendOriginal(side, s, file);
+    this.update();
     let buf;
     try { buf = await this.readWithProgress(s, file.slice(0, 256 * 1024)); } catch (err) {
       if (s.cancelled || this.state[side] !== s) return;
-      s.phase = 'done'; s.issues = [this.issue('error', 'err_upload')]; return this.update();
+      s.phase = 'done'; s.issues = [this.issue('error', 'err_upload')]; ready(); return this.update();
     }
     if (this.state[side] !== s) return;
     s.phase = 'analyzing'; this.update();
@@ -572,7 +685,7 @@ class ArtworkUploader extends HTMLElement {
     if (this.state[side] !== s) return;
     s.phase = 'done';
     const msg = this.matchOrientation(side);
-    this.analyze(side, true); this.update();
+    this.analyze(side, true); ready(); this.update();
     const n = this.counts(); this.announce([msg, this.summaryText(n)].filter(Boolean).join(' '));
     this.autoGuide();
   }
@@ -617,6 +730,7 @@ class ArtworkUploader extends HTMLElement {
       if (dlg) return { key: 'approve', el: this.querySelector('[data-au-approve]') };
     }
     if (!dlg && !this.querySelector('[data-au-policy]').checked) return { key: 'policy_required', el: this.querySelector('[data-au-policy-row]'), focusEl: this.querySelector('[data-au-policy]') };
+    if (!later && !dlg && this.uploading) return { key: 'uploading', el: this.querySelector('[data-au-status]') };
     return null;
   }
   /** Highlight a step: pulse ring (3 cycles; steady outline with reduced motion), optional focus and message. */
@@ -638,7 +752,7 @@ class ArtworkUploader extends HTMLElement {
       target.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
       const f = focusEl || target; (f.matches?.('input,button,a,select,textarea,[tabindex]') ? f : target.querySelector('input,button,a') || f).focus({ preventScroll: true });
     }
-    const text = this.t[`next_${step.key}`] || this.t[step.key] || '';
+    const text = fmt(this.t[`next_${step.key}`] || this.t[step.key] || '', { p: this.remoteProgress() });
     if (msg && text) this.announce(text);
   }
   /** Proactive hint after a state change (no focus move): the next control pulses. */
@@ -690,6 +804,8 @@ class ArtworkUploader extends HTMLElement {
       s.dpi = dpi;
       if (s.color === 'cmyk') out.push(this.issue('ok', 'cmyk')); else out.push(this.issue('info', 'rgb'));
     }
+    if (s.remote?.phase === 'rejected') out.unshift(this.issue('error', 'intake_rejected', { name: s.file?.name || '' }));
+    else if (s.remote?.phase === 'failed') out.unshift(this.issue('error', 'intake_failed', { name: s.file?.name || '' }));
     s.issues = out;
   }
   /**
@@ -750,12 +866,13 @@ class ArtworkUploader extends HTMLElement {
     const issues = this.allIssues();
     if (issues.some((i) => i.level === 'error')) return 'blocked';
     if (issues.some((i) => i.level === 'warning') && !this.querySelector('[data-au-confirm]').checked) return 'confirm_needed';
+    if (this.uploading) return 'uploading';
     return false;
   }
   blocked() { return this.artBlocked() || (this.querySelector('[data-au-policy]').checked ? false : 'policy_required'); }
   explain(b) {
     const step = this.nextStep(false);
-    this.querySelector('[data-au-status-text]').textContent = this.t[`next_${step?.key}`] || this.t[b];
+    this.querySelector('[data-au-status-text]').textContent = fmt(this.t[`next_${step?.key}`] || this.t[b], { p: this.remoteProgress() });
     if (step) this.guide(step, { focus: true, msg: true }); else this.openStudio();
   }
   guard(e) {
@@ -857,9 +974,12 @@ class ArtworkUploader extends HTMLElement {
     if (n.warn) return fmt(n.warn === 1 ? this.t.sum_warn_one : this.t.sum_warn, { n: n.warn });
     return this.t.sum_pass;
   }
+  remoteProgress() { const l = SIDES.map((k) => this.state[k]).filter((s) => s.remote?.phase === 'uploading'); return l.length ? Math.round(l.reduce((a, s) => a + s.remote.p, 0) / l.length) : 100; }
+  artBlockedExceptUpload() { const b = this.artBlocked(); return b && b !== 'uploading' ? b : false; }
   sideStatus(k) {
     const s = this.state[k];
     if (!s.file) return { cls: 'pend', label: this.t.badge_needed, ic: 'circle-dashed', dot: '' };
+    if (s.remote?.phase === 'uploading' && s.phase === 'done' && !s.issues.some((i) => i.level === 'error')) return { cls: 'run', label: fmt(this.t.badge_sending, { p: s.remote.p }), ic: 'loader-circle', dot: '' };
     if (s.phase === 'uploading' || s.phase === 'analyzing') return { cls: 'run', label: this.t.badge_checking, ic: 'loader-circle', dot: '' };
     const e = s.issues.filter((i) => i.level === 'error').length; const w = s.issues.filter((i) => i.level === 'warning').length;
     if (e) return { cls: 'err', label: fmt(e === 1 ? this.t.badge_err_one : this.t.badge_err, { n: e }), ic: 'circle-x', dot: 'err' };
@@ -872,7 +992,13 @@ class ArtworkUploader extends HTMLElement {
     bar.setAttribute('aria-valuenow', s.progress); bar.style.setProperty('--p', `${s.progress}%`);
     const mb = (b) => r2(b / 1048576);
     if (s.file) this.querySelector('[data-au-up-text]').textContent = fmt(this.t.uploading, { file: s.file.name, p: s.progress, x: mb((s.file.size * s.progress) / 100), y: mb(s.file.size) });
-    SIDES.forEach((k) => { const fb = this.querySelector(`[data-au-tile="${k}"] [data-au-filebar]`); fb.hidden = this.state[k].phase !== 'uploading'; fb.style.setProperty('--p', `${this.state[k].progress}%`); });
+    SIDES.forEach((k) => {
+      const st = this.state[k]; const fb = this.querySelector(`[data-au-tile="${k}"] [data-au-filebar]`); const remote = st.remote?.phase === 'uploading';
+      fb.hidden = st.phase !== 'uploading' && !remote; fb.style.setProperty('--p', `${remote ? st.remote.p : st.progress}%`);
+      if (remote) { const b = this.querySelector(`[data-au-side-badge="${k}"]`); if (b) b.innerHTML = this.badge(this.sideStatus(k)); }
+    });
+    const pu = this.querySelector('[data-au-status-text]');
+    if (pu && this.uploading && !this.artBlockedExceptUpload() && this.querySelector('[data-au-policy]')?.checked) pu.textContent = fmt(this.t.next_uploading, { p: this.remoteProgress() });
   }
   update() {
     const issues = this.allIssues();
@@ -996,7 +1122,7 @@ class ArtworkUploader extends HTMLElement {
     const pdpStep = this.nextStep(false);
     const stEl = this.querySelector('[data-au-status]');
     stEl.dataset.state = b ? 'todo' : 'ok';
-    this.querySelector('[data-au-status-text]').textContent = b ? (this.t[`next_${pdpStep?.key}`] || this.t[b]) : (this.termsFromApprove ? `${this.t.terms_from_approve} ${this.t.gate_ok}` : this.t.gate_ok);
+    this.querySelector('[data-au-status-text]').textContent = b ? fmt(this.t[`next_${pdpStep?.key}`] || this.t[b], { p: this.remoteProgress() }) : (this.termsFromApprove ? `${this.t.terms_from_approve} ${this.t.gate_ok}` : this.t.gate_ok);
     const dlgStep = this.dialog.open ? this.nextStep(true) : null;
     const nx = this.querySelector('[data-au-next]');
     if (nx) { const txt = dlgStep && this.counts().any ? this.t[`next_${dlgStep.key}`] || '' : ''; nx.querySelector('span').textContent = txt; nx.hidden = !txt; }
@@ -1021,7 +1147,16 @@ class ArtworkUploader extends HTMLElement {
     const raw = { v: 1, trim: this.trim, bleed: this.cfg.bleed, safe: this.cfg.safe, minDpi: this.cfg.minDpi, sides: this.cfg.sides, confirmed: this.querySelector('[data-au-confirm]').checked,
       files: Object.fromEntries(['front', 'back'].filter((k) => this.state[k].file).map((k) => { const s = this.state[k]; return [k, { name: s.file.name, bytes: s.file.size, ext: s.ext, px: [s.pxW, s.pxH], pdf: s.pdf, color: s.color, dpi: s.dpi, rot: s.rot, scale: r2(s.scale), x: r2(s.x), y: r2(s.y) }]; })),
       issues: issues.map((i) => ({ side: i.side, level: i.level, key: i.key })) };
-    const set = (k, v) => { const el = this.querySelector(`[data-au-prop="${k}"]`); el.value = v; el.disabled = !has || !v; };
+    const set = (k, v) => { const el = this.querySelector(`[data-au-prop="${k}"]`); if (!el) return; el.value = v; el.disabled = !has || !v; };
+    // R2 originals: a readable line + small preview per side; ids (hidden) let the order webhook file them under the order.
+    const remote = sides.filter((k) => this.state[k].remote?.phase === 'done');
+    SIDES.forEach((k) => {
+      const r = remote.includes(k) ? this.state[k].remote : null;
+      set(`file_${k}`, r ? `${r.name} · ${r2(r.size / 1048576)} MB · ${fmt(this.t.prop_ref, { ref: r.ref })}` : '');
+      set(`preview_${k}`, r?.preview || '');
+    });
+    set('ids', remote.map((k) => `${k}:${this.state[k].remote.id}`).join(','));
+    Object.keys(raw.files).forEach((k) => { const r = this.state[k].remote; if (r?.phase === 'done') Object.assign(raw.files[k], { id: r.id, sha256: r.sha256 }); else if (r) raw.files[k].intake = r.phase; });
     set('summary', summary.slice(0, 1000)); set('fit', fit); set('raw', JSON.stringify(raw));
   }
   get cssRatio() { const r = this.canvas.getBoundingClientRect(); return r.width ? this.canvas.width / r.width : 1; }

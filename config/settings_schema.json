@@ -406,6 +406,19 @@
       },
       {
         "type": "text",
+        "id": "artwork_intake_url",
+        "label": "Artwork intake URL (originals to Cloudflare R2)",
+        "info": "e.g. https://upload.printr.shop. When set, product-page and post-order uploads send the untouched original to R2 and the cart only gets name, size, reference and a small preview. Empty = files go to Shopify as before (max 20 MB)."
+      },
+      {
+        "type": "text",
+        "id": "artwork_turnstile_site_key",
+        "label": "Artwork intake Turnstile site key",
+        "default": "0x4AAAAAAGQBm4-y5v-TGkJ8",
+        "info": "Cloudflare Turnstile widget for printr.shop. Required with the intake URL."
+      },
+      {
+        "type": "text",
         "id": "artwork_upload_endpoint",
         "label": "Post-checkout upload endpoint",
         "info": "HTTPS URL (e.g. Cloudflare Worker) that receives order number, email and files from /pages/upload-artwork. Empty = email fallback."
