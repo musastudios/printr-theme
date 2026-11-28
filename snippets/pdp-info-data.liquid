@@ -1,0 +1,51 @@
+{% doc %}
+  Theme-side fallback for the product-page tabs when the product metafields custom.use_cases / custom.shape are blank.
+  Prints one compact line: use-case keys (comma list) | shape key | template profiles (comma list of handle[:text]).
+  e.g.  real_estate,legal,retail|rectangle|tri-fold-brochures:tri,half-fold-brochures:half
+  Empty output = nothing configured for this product.
+  GENERATED from assets/pdp-info.json by tools/pdp-info/generate.mjs. Edit the JSON, then regenerate.
+  @param {product} product
+{% enddoc %}
+{%- case product.handle -%}
+  {%- when '100lb-gloss-postcard' -%}retail,real_estate,restaurants,grand_opening,events,fitness||
+  {%- when '10mm-coroplast-sign' -%}contractors,real_estate,political,events,retail,signage||
+  {%- when '14pt-postcard' -%}retail,real_estate,restaurants,events,healthcare,nonprofit||
+  {%- when '16pt-postcard' -%}real_estate,retail,events,restaurants,education,nonprofit||
+  {%- when '18pt-postcard' -%}real_estate,finance,creative,retail,luxury,events||
+  {%- when 'aluminum-sign' -%}real_estate,contractors,signage,corporate,auto,healthcare||
+  {%- when 'ap-mens-ls-tee-front', 'ap-mens-ls-tee-front-back', 'ap-mens-premium-tee-front', 'ap-mens-premium-tee-front-back', 'ap-mens-ss-tee-front', 'ap-mens-ss-tee-front-back', 'ap-womens-premium-tee-front', 'ap-womens-premium-tee-front-back' -%}sports,events,education,restaurants,corporate,nonprofit||
+  {%- when 'ap-mens-tank-front', 'ap-mens-tank-front-back' -%}fitness,events,sports,beauty,restaurants,retail||
+  {%- when 'bc-dual-raised-2-x-3-5-us-standard' -%}corporate,retail,real_estate,legal,finance,interior_design||dual-raised-business-cards
+  {%- when 'bc-raised-foil-2-x-3-5-us-standard' -%}corporate,retail,real_estate,home_services,finance,creative||raised-foil-business-cards
+  {%- when 'bc-raised-spot-uv-2-x-3-5-us-standard' -%}real_estate,legal,finance,retail,photography,interior_design||raised-spot-uv-business-cards
+  {%- when 'black-edge-business-card' -%}real_estate,legal,creative,retail,travel,interior_design||
+  {%- when 'blockout-vinyl-banner' -%}trade_shows,sports,events,political,retail,grand_opening||
+  {%- when 'bn-ret-dlx-ds-33x80', 'bn-ret-dlx-ss-33x80', 'retractable-banner-stand' -%}trade_shows,retail,corporate,education,healthcare,events||
+  {%- when 'brochures' -%}real_estate,legal,finance,retail,contractors,travel,interior_design,healthcare||flat-flyers-brochures:flat,tri-fold-brochures:tri,half-fold-brochures:half
+  {%- when 'brown-kraft-business-card' -%}real_estate,contractors,creative,restaurants,retail,corporate||
+  {%- when 'bumper-stickers' -%}political,auto,sports,nonprofit,events,retail||adhesive-vinyl-bumper-sticker
+  {%- when 'business-card' -%}finance,retail,real_estate,education,nonprofit,contractors||
+  {%- when 'coroplast-yard-sign' -%}political,real_estate,contractors,home_services,nonprofit,events||
+  {%- when 'feather-flag' -%}grand_opening,retail,events,real_estate,auto,sports|feather|
+  {%- when 'flyers-brochures-shipping-included' -%}real_estate,restaurants,retail,events,education,nonprofit||
+  {%- when 'foam-core-sign' -%}trade_shows,events,retail,real_estate,education,restaurants||
+  {%- when 'foil-business-card', 'suede-business-card' -%}real_estate,luxury,concierge,legal,finance,interior_design||
+  {%- when 'fold-over-business-card' -%}real_estate,contractors,legal,photography,retail,travel||
+  {%- when 'led-frame-displays' -%}retail,restaurants,trade_shows,hospitality,real_estate,healthcare||
+  {%- when 'linen-business-card' -%}real_estate,interior_design,photography,retail,travel,finance||
+  {%- when 'mesh-banner' -%}contractors,events,sports,retail,real_estate,auto||
+  {%- when 'natural-business-card' -%}corporate,retail,real_estate,education,nonprofit,stationery||
+  {%- when 'painted-edge-business-card' -%}creative,luxury,interior_design,beauty,retail,events||
+  {%- when 'pearl-business-card' -%}corporate,retail,real_estate,nonprofit,gifts,creative||
+  {%- when 'plastic-business-card' -%}retail,hospitality,events,gifts,beauty,fitness||
+  {%- when 'pole-flag' -%}grand_opening,retail,real_estate,auto,events,restaurants|rectangle|
+  {%- when 'pvc-sign' -%}retail,signage,events,corporate,healthcare,restaurants||
+  {%- when 'silk-business-card' -%}corporate,retail,real_estate,finance,creative,travel||
+  {%- when 'silk-postcard' -%}corporate,retail,real_estate,finance,creative,stationery||
+  {%- when 'specialty-business-card' -%}real_estate,retail,legal,finance,healthcare,creative||plastic-business-cards:plastic,circle-business-cards:circle,leaf-business-cards:leaf,magnet-business-cards:magnet,oval-business-cards:oval
+  {%- when 'sticker' -%}retail,gifts,events,beauty,real_estate,political||standard-stickers:standard cut,rectangle-stickers:rectangle cut,round-stickers:round cut,round-corner-stickers:round corner cut
+  {%- when 'tablecloths' -%}trade_shows,events,retail,restaurants,nonprofit,education||
+  {%- when 'tear-resistant-business-card' -%}contractors,real_estate,restaurants,retail,insurance,finance||
+  {%- when 'teardrop-flag' -%}grand_opening,retail,events,auto,restaurants,sports|teardrop|
+  {%- when 'vinyl-banner' -%}events,retail,grand_opening,sports,nonprofit,restaurants||
+{%- endcase -%}
