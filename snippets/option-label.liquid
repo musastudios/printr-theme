@@ -25,7 +25,7 @@
         assign tr = key | t
         assign trc = tr | downcase
         unless trc contains 'translation missing' or tr == blank
-          assign lbl = tr
+          assign lbl = tr | replace: '&amp;', '&' | replace: '&#39;', "'" | replace: '&quot;', '"'
         endunless
       endif
       if forloop.first

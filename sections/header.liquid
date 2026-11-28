@@ -99,7 +99,7 @@
       assign tr = lkey | t
       assign tr_check = tr | downcase
       unless tr_check contains 'translation missing' or tr == blank
-        assign lbl = tr
+        assign lbl = tr | replace: '&amp;', '&' | replace: '&#39;', "'" | replace: '&quot;', '"'
       endunless
     endif
     assign l_s = l_s | append: rs | append: lbl
