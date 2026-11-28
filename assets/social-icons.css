@@ -131,3 +131,11 @@
   flex-direction: column;
   align-items: center;
 }
+
+/* Footer brand column: keep the four 44px marks on one row */
+.footer .social-icons,
+.footer .footer__social.social-icons {
+  flex-wrap: nowrap;
+  gap: 0.4rem !important;
+  max-width: 100%;
+}
