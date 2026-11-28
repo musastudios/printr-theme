@@ -49,9 +49,11 @@
       "go_to": "Ir a la diapositiva {{ index }}"
     },
     "social": {
-      "facebook": "Facebook",
-      "instagram": "Instagram",
-      "tiktok": "TikTok"
+      "facebook": "PRINTR en Facebook",
+      "instagram": "PRINTR en Instagram",
+      "tiktok": "PRINTR en TikTok",
+      "x": "PRINTR en X",
+      "follow": "Sigue a @shopprintr"
     },
     "password": {
       "enter": "Entrar a la tienda con contraseña",

@@ -49,9 +49,11 @@
       "go_to": "Go to slide {{ index }}"
     },
     "social": {
-      "facebook": "Facebook",
-      "instagram": "Instagram",
-      "tiktok": "TikTok"
+      "facebook": "PRINTR on Facebook",
+      "instagram": "PRINTR on Instagram",
+      "tiktok": "PRINTR on TikTok",
+      "x": "PRINTR on X",
+      "follow": "Follow @shopprintr"
     },
     "password": {
       "enter": "Enter store using password",

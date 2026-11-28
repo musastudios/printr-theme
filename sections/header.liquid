@@ -279,6 +279,7 @@
       {%- if shop.customer_accounts_enabled -%}<a href="{{ routes.account_url }}">{% render 'icon', name: 'account' %}{{ 'sections.header.sign_in' | t }}</a>{%- endif -%}
       <a href="{{ routes.account_url }}">{% render 'icon', name: 'package' %}{{ 'sections.header.track_order' | t }}</a>
       {% render 'language-switcher', variant: 'drawer', uid: 'drawer' %}
+      {% render 'social-icons', surface: 'light' %}
     </div>
   </div>
 </drawer-panel>

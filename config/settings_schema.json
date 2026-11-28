@@ -369,6 +369,11 @@
         "type": "text",
         "id": "social_tiktok_link",
         "label": "TikTok"
+      },
+      {
+        "type": "text",
+        "id": "social_x_link",
+        "label": "X"
       }
     ]
   },
