@@ -18,15 +18,20 @@
   if order.tags contains 'artwork-received' or order.cancelled
     assign pending = false
   endif
+  # Signed, order-bound link written by the artwork intake Worker (no retyping); else the order # + email form.
+  assign up_url = order.metafields.printr.artwork_upload_url.value
+  if up_url == blank
+    assign up_url = routes.root_url | append: '#' | remove: '/#' | remove: '#' | append: '/pages/upload-artwork?order=' | append: order.order_number | append: '&email=' | append: order.email
+  endif
 -%}
 {%- if pending -%}
   {%- if notice -%}
     <div class="art-pending" role="status">
       <p><strong>{{ 'customer.artwork.pending_title' | t }}</strong> — {{ 'customer.artwork.pending_order' | t }}</p>
-      <a class="button" href="{{ routes.root_url | append: '#' | remove: '/#' | remove: '#' }}/pages/upload-artwork?order={{ order.name | url_encode }}&email={{ order.email | url_encode }}">{{ 'customer.artwork.upload' | t }}</a>
+      <a class="button" href="{{ up_url | escape }}">{{ 'customer.artwork.upload' | t }}</a>
     </div>
   {%- else -%}
-    <li><a href="{{ routes.root_url | append: '#' | remove: '/#' | remove: '#' }}/pages/upload-artwork?order={{ order.name | url_encode }}&email={{ order.email | url_encode }}">{{ order.name }} — {{ 'customer.artwork.upload' | t }}</a></li>
+    <li><a href="{{ up_url | escape }}">{{ order.name }} — {{ 'customer.artwork.upload' | t }}</a></li>
   {%- endif -%}
 {%- endif -%}
 {% stylesheet %}

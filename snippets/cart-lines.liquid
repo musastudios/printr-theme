@@ -25,7 +25,18 @@
         {%- endif -%}
         {%- for p in item.properties -%}
           {%- assign first_char = p.first | slice: 0 -%}
-          {%- if p.last != blank and first_char != '_' -%}<p class="cart-line__meta">{{ p.first }}: {{ p.last }}</p>{%- endif -%}
+          {%- if p.last != blank and first_char != '_' -%}
+            {%- assign is_preview = false -%}
+            {%- if p.first contains ' preview' and p.last contains '/p/' and p.last contains '.jpg' -%}{%- assign is_preview = true -%}{%- endif -%}
+            {%- if is_preview -%}
+              <p class="cart-line__meta cart-line__art">{{ p.first }}: <a href="{{ p.last }}" target="_blank" rel="noopener" class="link"><img src="{{ p.last }}" alt="" width="40" height="40" loading="lazy">{{ 'artwork.view_preview' | t }}</a></p>
+            {%- elsif p.last contains '/uploads/' and p.last contains 'cdn.shopify.com' -%}
+              {%- assign file_name = p.last | split: '?' | first | split: '/' | last -%}
+              <p class="cart-line__meta">{{ p.first }}: <a href="{{ p.last }}" target="_blank" rel="noopener" class="link">{{ 'artwork.view_file' | t }}<span class="visually-hidden"> {{ file_name }}</span></a></p>
+            {%- else -%}
+              <p class="cart-line__meta">{{ p.first }}: {{ p.last }}</p>
+            {%- endif -%}
+          {%- endif -%}
         {%- endfor -%}
         {%- for discount in item.line_level_discount_allocations -%}<p class="cart-line__meta cart-line__discount">{% render 'icon', name: 'sparkle' %}{{ discount.discount_application.title | escape }} (-{{ discount.amount | money }})</p>{%- endfor -%}
         {%- if item.unit_price_measurement -%}<p class="cart-line__meta"><span class="visually-hidden">{{ 'products.product.unit_price' | t }}</span>{{ item.unit_price | money }}/{%- if item.unit_price_measurement.reference_value != 1 -%}{{ item.unit_price_measurement.reference_value }}{%- endif -%}{{ item.unit_price_measurement.reference_unit }}</p>{%- endif -%}
@@ -62,6 +73,8 @@
   .cart-line { display: grid; grid-template-columns: 8rem 1fr auto; gap: 1.6rem; align-items: start; }
   .cart-line__title { font-weight: 700; text-decoration: none; }
   .cart-line__meta { margin: .2rem 0; font-size: 1.3rem; opacity: .75; }
+  .cart-line__art a { display: inline-flex; align-items: center; gap: .6rem; }
+  .cart-line__art img { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid rgb(var(--color-border)); }
   .cart-line__row { display: flex; gap: 1.6rem; align-items: center; margin-top: 1rem; }
   .cart-lines__note { margin: 1.6rem 0 0; padding: 1rem 1.2rem; border: 2px solid #000; border-radius: 12px; background: #FFF915; color: #000; font-size: 1.3rem; }
   .cart-line__price { text-align: right; display: grid; }

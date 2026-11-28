@@ -3,12 +3,43 @@
   assign endpoint = section.settings.endpoint | default: settings.artwork_upload_endpoint
   assign up_form = 'ArtworkUpload-' | append: section.id
   assign subject_prefix = 'artwork_dropoff.subject_prefix' | t
+  assign intake_url = settings.artwork_intake_url | strip
+  assign terms_url = settings.artwork_terms_url | default: '/pages/artwork-terms'
 -%}
 <div class="section page-width ad" id="ArtworkDropoff-{{ section.id }}">
   <h1>{{ section.settings.heading | default: page.title | escape }}</h1>
-  {%- if section.settings.intro != blank -%}<div class="rte">{{ section.settings.intro }}</div>{%- endif -%}
+  {%- if intake_url != blank -%}<div class="rte"><p>{{ 'artwork_dropoff.intro_intake' | t }}</p></div>{%- elsif section.settings.intro != blank -%}<div class="rte">{{ section.settings.intro }}</div>{%- endif -%}
 
-  {%- if section.settings.show_uploader -%}
+  {%- if intake_url != blank -%}
+    {%- comment -%} Post-order upload (WeTransfer-style): originals go to Cloudflare R2 under orders/<order #>/. {%- endcomment -%}
+    <form class="ad__card ad__intake" data-ad-intake data-url="{{ intake_url | escape }}" data-key="{{ settings.artwork_turnstile_site_key | escape }}" data-module="{{ 'artwork-uploader.js' | asset_url }}" novalidate>
+      <h2 class="h4" id="AdInHead-{{ section.id }}">{{ 'artwork_dropoff.up_heading' | t }}</h2>
+      <fieldset class="ad__step" data-ad-step="find">
+        <legend class="ad__legend">{{ 'artwork_dropoff.find_legend' | t }}</legend>
+        <p class="ad__linked" data-ad-linked hidden>{{ 'artwork_dropoff.linked_order' | t }} <strong data-ad-linked-order></strong></p>
+        <div class="ad__row" data-ad-manual>
+          <div class="field"><label for="AdInOrder-{{ section.id }}">{{ 'artwork_dropoff.order_num' | t }}</label><input id="AdInOrder-{{ section.id }}" name="order" placeholder="#1234" inputmode="numeric" autocomplete="off" data-ad-in-order aria-describedby="AdInMsg-{{ section.id }}"></div>
+          <div class="field"><label for="AdInEmail-{{ section.id }}">{{ 'artwork_dropoff.email' | t }}</label><input id="AdInEmail-{{ section.id }}" type="email" name="email" autocomplete="email" value="{{ customer.email }}" data-ad-in-email aria-describedby="AdInMsg-{{ section.id }}"></div>
+        </div>
+        <div class="ad__ts" data-ad-ts></div>
+        <button type="submit" class="button" data-ad-find>{{ 'artwork_dropoff.find' | t }}</button>
+      </fieldset>
+      <fieldset class="ad__step" data-ad-step="files" hidden>
+        <legend class="ad__legend">{{ 'artwork_dropoff.files_legend' | t }} <span data-ad-order-label></span></legend>
+        <div class="field" data-ad-item-row hidden><label for="AdInItem-{{ section.id }}">{{ 'artwork_dropoff.item' | t }}</label><select id="AdInItem-{{ section.id }}" data-ad-item></select></div>
+        <label class="ad__drop" data-ad-drop>
+          <span class="ad__drop-main">{{ 'artwork_dropoff.drop' | t }}</span>
+          <span class="ad__drop-sub">{{ 'artwork_dropoff.drop_sub' | t }}</span>
+          <input type="file" multiple class="visually-hidden" data-ad-files accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.ai,.eps,.psd">
+        </label>
+        <ul class="ad__list" data-ad-list aria-live="polite"></ul>
+        <label class="ad__terms"><input type="checkbox" data-ad-terms> <span>{{ 'artwork_dropoff.terms_html' | t: url: terms_url }}</span></label>
+        <button type="submit" class="button" data-ad-send>{{ 'artwork_dropoff.send' | t }}</button>
+      </fieldset>
+      <p class="ad__msg" id="AdInMsg-{{ section.id }}" role="status" aria-live="polite" data-ad-msg hidden></p>
+      <template data-ad-t>{"find_failed":{{ 'artwork_dropoff.find_failed' | t | json }},"bad_link":{{ 'artwork_dropoff.bad_link' | t | json }},"need_order":{{ 'artwork_dropoff.need_order' | t | json }},"need_files":{{ 'artwork_dropoff.need_files' | t | json }},"need_terms":{{ 'artwork_dropoff.need_terms' | t | json }},"sending":{{ 'artwork_dropoff.sending' | t | json }},"sent":{{ 'artwork_dropoff.sent' | t | json }},"failed":{{ 'artwork_dropoff.file_failed' | t | json }},"some_failed":{{ 'artwork_dropoff.some_failed' | t | json }},"rejected":{{ 'artwork_dropoff.file_rejected' | t | json }},"too_large":{{ 'artwork_dropoff.file_too_large' | t | json }},"done":{{ 'artwork_dropoff.file_done' | t | json }},"waiting":{{ 'artwork_dropoff.file_waiting' | t | json }},"remove":{{ 'artwork_dropoff.remove' | t | json }},"side":{{ 'artwork_dropoff.side' | t | json }},"front":{{ 'artwork.front' | t | json }},"back":{{ 'artwork.back' | t | json }},"other":{{ 'artwork_dropoff.other' | t | json }},"turnstile":{{ 'artwork_dropoff.turnstile' | t | json }}}</template>
+    </form>
+  {%- elsif section.settings.show_uploader -%}
     <form id="{{ up_form }}" class="ad__card ad__upload" data-ad-upload data-endpoint="{{ endpoint | escape }}" data-email="{{ email | escape }}" novalidate>
       <h2 class="h4">{{ 'artwork_dropoff.up_heading' | t }}</h2>
       <div class="ad__row">
@@ -72,6 +103,28 @@
   .ad__note { font-size: 1.4rem; opacity: .8; margin: 0; }
   .ad__table-wrap { overflow-x: auto; }
   .ad__table { width: 100%; border-collapse: collapse; font-size: 1.4rem; }
+  .ad__step { border: 0; padding: 0; margin: 0; display: grid; gap: 1.2rem; min-width: 0; }
+  .ad__step[hidden] { display: none; }
+  .ad__legend { font-weight: 700; padding: 0; margin: 0 0 .4rem; }
+  .ad__linked { margin: 0; }
+  .ad__drop { display: grid; gap: .4rem; justify-items: center; text-align: center; padding: 2.4rem 1.6rem; border: 2px dashed rgb(var(--color-foreground) / .5); border-radius: var(--radius); cursor: pointer; }
+  .ad__drop.is-over, .ad__drop:focus-within { border-color: #2260FC; background: rgb(34 96 252 / .06); outline: 2px solid #2260FC; outline-offset: 2px; }
+  .ad__drop-main { font-weight: 700; }
+  .ad__drop-sub { font-size: 1.3rem; opacity: .8; }
+  .ad__list { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+  .ad__file { display: grid; grid-template-columns: 1fr auto auto; gap: .4rem 1rem; align-items: center; padding: 1rem 1.2rem; border: 1px solid rgb(var(--color-border)); border-radius: var(--radius); }
+  .ad__file-name { font-weight: 700; overflow-wrap: anywhere; }
+  .ad__file-meta { grid-column: 1 / -1; font-size: 1.3rem; }
+  .ad__file-bar { grid-column: 1 / -1; height: 6px; border-radius: 3px; background: rgb(var(--color-foreground) / .1); overflow: hidden; }
+  .ad__file-bar i { display: block; height: 100%; width: var(--p, 0%); background: #2260FC; transition: width .2s; }
+  .ad__file[data-state="done"] .ad__file-bar i { background: #0B7A3B; }
+  .ad__file[data-state="error"] { border-color: #B3261E; }
+  .ad__file select { min-height: 4.4rem; }
+  .ad__file button { min-height: 4.4rem; min-width: 4.4rem; }
+  .ad__terms { display: flex; gap: .8rem; align-items: flex-start; }
+  .ad__terms input { width: 2rem; height: 2rem; margin-top: .2rem; flex: none; }
+  .ad__msg[data-tone="error"] { color: #B3261E; }
+  .ad__msg[data-tone="ok"] { color: #0B7A3B; }
   .ad__table th, .ad__table td { text-align: left; padding: 1rem; border-bottom: 1px solid rgb(var(--color-border)); vertical-align: top; }
 {% endstylesheet %}
 {% schema %}

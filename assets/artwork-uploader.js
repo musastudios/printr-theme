@@ -1,12 +1,14 @@
 /* PRINTR artwork uploader + client-side preflight (no framework).
- * Files travel to Shopify as native line item property file inputs (properties[Artwork Front|Back])
- * associated with the product form via the `form` attribute. */
+ * With an intake URL (Theme settings → Artwork uploads) originals go to Cloudflare R2 untouched and the cart line only
+ * carries name/size/ref + a small preview. Without one (or if the intake fails) files travel as native line item
+ * property file inputs (properties[Artwork Front|Back]) associated with the product form via the `form` attribute. */
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
 const PDFJS_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 const ALL_EXT = ['pdf', 'jpg', 'jpeg', 'png', 'tif', 'tiff', 'eps'];
 const num = (v) => (v === null || v === undefined || v === '' || Number.isNaN(parseFloat(v)) ? null : parseFloat(v));
 const first = (...a) => a.find((v) => v !== null && v !== undefined);
 const PREVIEWABLE = ['jpg', 'jpeg', 'png'];
+const MIN_SAFE = 0.125;
 const COLORS = { bleed: '#000000', cut: '#e0102b', safe: '#1e6bff' };
 let pdfjsPromise;
 const loadPdfjs = () => (pdfjsPromise ||= import(PDFJS).then((m) => { m.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; return m; }));
@@ -26,6 +28,67 @@ function toItems(fd) {
   }
   let n = 0; while (fd.has(`items[${n}][id]`)) n++;
   return n;
+}
+/* ---------- original-file intake: Cloudflare R2 via the artwork Worker ----------
+ * Originals go up untouched (multipart, SHA-256 checked on both ends); Shopify only gets name, size, ref and a
+ * small preview. Any network/service failure falls back to the native file input (Shopify upload, <= 20 MB). */
+const TS_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
+let tsPromise;
+const loadTurnstile = () => (tsPromise ||= new Promise((res, rej) => {
+  if (window.turnstile) return res(window.turnstile);
+  const s = document.createElement('script'); s.src = TS_SRC; s.async = true; s.onload = () => res(window.turnstile); s.onerror = () => { tsPromise = null; rej(new Error('turnstile_load')); };
+  document.head.append(s);
+}));
+const FATAL = ['bad_extension', 'content_mismatch', 'unrecognised_content', 'too_large', 'empty_file'];
+class IntakeError extends Error { constructor(code, status) { super(code); this.code = code; this.status = status; this.fatal = FATAL.includes(code); } }
+const hexOf = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+export class Intake {
+  constructor(url, siteKey, host) { this.url = url.replace(/\/+$/, ''); this.siteKey = siteKey; this.host = host; this.session = null; this.exp = 0; }
+  async post(path, body) {
+    let r; try { r = await fetch(`${this.url}${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); } catch (e) { throw new IntakeError('network', 0); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new IntakeError(j.error || `http_${r.status}`, r.status);
+    return j;
+  }
+  /** Invisible Turnstile (shows a challenge only when Cloudflare needs one). */
+  async token() {
+    const ts = await loadTurnstile();
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new IntakeError('turnstile_timeout', 0)), 30000);
+      if (this.wid !== undefined) { try { ts.remove(this.wid); } catch (e) { /* gone */ } }
+      this.wid = ts.render(this.host, { sitekey: this.siteKey, appearance: 'interaction-only', action: 'artwork', callback: (t) => { clearTimeout(timer); resolve(t); }, 'error-callback': () => { clearTimeout(timer); reject(new IntakeError('turnstile_failed', 0)); } });
+    });
+  }
+  async ensureSession(extra) {
+    if (this.session && this.exp > Date.now() + 60000) return this.session;
+    const j = await this.post('/v1/session', { turnstile: await this.token(), ...(extra || {}) });
+    this.session = j.session; this.exp = Date.now() + 2 * 3600 * 1000; this.last = j; return j.session;
+  }
+  /** Upload one File; onProgress(0..100). Returns the server's file record. */
+  async upload(file, meta, onProgress, ctl) {
+    const sha256 = hexOf(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()));
+    if (ctl.cancelled) throw new IntakeError('cancelled', 0);
+    const session = await this.ensureSession();
+    const init = await this.post('/v1/uploads', { session, name: file.name, size: file.size, sha256, ...meta });
+    ctl.token = init.token; const parts = []; let sent = 0;
+    for (let n = 1; n <= init.parts; n++) {
+      const chunk = file.slice((n - 1) * init.partSize, n * init.partSize);
+      const etag = await new Promise((resolve, reject) => {
+        const x = new XMLHttpRequest(); ctl.xhr = x;
+        x.open('PUT', `${this.url}/v1/uploads/part?t=${encodeURIComponent(init.token)}&n=${n}`);
+        x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(Math.min(99, Math.round(((sent + e.loaded) / file.size) * 100))); };
+        x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch (e) { /* not json */ } if (x.status === 200 && j.etag) resolve(j.etag); else reject(new IntakeError(j.error || `http_${x.status}`, x.status)); };
+        x.onerror = () => reject(new IntakeError('network', 0)); x.onabort = () => reject(new IntakeError('cancelled', 0));
+        x.send(chunk);
+      });
+      sent += chunk.size; parts.push({ partNumber: n, etag });
+    }
+    await ctl.ready; // preview/preflight done -> thumbnail + numbers for the admin email
+    const done = await this.post('/v1/uploads/complete', { token: init.token, parts, client: ctl.client?.(), thumb: ctl.thumb?.() });
+    onProgress(100);
+    return { ...done.file, sha256: done.file.sha256 };
+  }
+  abort(ctl) { ctl.cancelled = true; ctl.xhr?.abort(); if (ctl.token) this.post('/v1/uploads/abort', { token: ctl.token }).catch(() => {}); }
 }
 const BRIEF_PROP = 'Brief after checkout (Design Service)';
 
@@ -111,7 +174,6 @@ export function jpegColorSpace(buf) {
 const ICONS = {"rectangle-horizontal": "<rect width=\"20\" height=\"12\" x=\"2\" y=\"6\" rx=\"2\" />", "rotate-cw": "<path d=\"M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8\" /><path d=\"M21 3v5h-5\" />", "scan": "<path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /><path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /><path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /><path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" />", "undo-2": "<path d=\"M9 14 4 9l5-5\" /><path d=\"M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11\" />", "zoom-in": "<circle cx=\"11\" cy=\"11\" r=\"8\" /><line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /><line x1=\"11\" x2=\"11\" y1=\"8\" y2=\"14\" /><line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />", "zoom-out": "<circle cx=\"11\" cy=\"11\" r=\"8\" /><line x1=\"21\" x2=\"16.65\" y1=\"21\" y2=\"16.65\" /><line x1=\"8\" x2=\"14\" y1=\"11\" y2=\"11\" />", "ruler": "<path d=\"M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z\" /><path d=\"m14.5 12.5 2-2\" /><path d=\"m11.5 9.5 2-2\" /><path d=\"m8.5 6.5 2-2\" /><path d=\"m17.5 15.5 2-2\" />", "scissors": "<circle cx=\"6\" cy=\"6\" r=\"3\" /><path d=\"M8.12 8.12 12 12\" /><path d=\"M20 4 8.12 15.88\" /><circle cx=\"6\" cy=\"18\" r=\"3\" /><path d=\"M14.8 14.8 20 20\" />", "search": "<path d=\"m21 21-4.34-4.34\" /><circle cx=\"11\" cy=\"11\" r=\"8\" />", "blend": "<circle cx=\"15\" cy=\"9\" r=\"7\" /><circle cx=\"9\" cy=\"15\" r=\"7\" />", "rotate-ccw": "<path d=\"M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8\" /><path d=\"M3 3v5h5\" />", "sliders-horizontal": "<path d=\"M10 5H3\" /><path d=\"M12 19H3\" /><path d=\"M14 3v4\" /><path d=\"M16 17v4\" /><path d=\"M21 12h-9\" /><path d=\"M21 19h-5\" /><path d=\"M21 5h-7\" /><path d=\"M8 10v4\" /><path d=\"M8 12H3\" />", "chevron-down": "<path d=\"m6 9 6 6 6-6\" />", "flip-horizontal-2": "<path d=\"M10 12H8\" /><path d=\"M16 12h-2\" /><path d=\"M22 12h-2\" /><path d=\"M4 12H2\" /><path d=\"M7.298 20.288A1 1 0 008 22h8a1 1 0 00.703-1.712l-3.991-3.99a1 1 0 00-1.424-.001z\" /><path d=\"M7.298 3.712A1 1 0 018 2h8a1 1 0 01.703 1.712l-3.991 3.99a1 1 0 01-1.424.001z\" />", "box": "<path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\" /><path d=\"m3.3 7 8.7 5 8.7-5\" /><path d=\"M12 22V12\" />", "upload": "<path d=\"M12 3v12\" /><path d=\"m17 8-5-5-5 5\" /><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" />", "replace": "<path d=\"M14 4a1 1 0 0 1 1-1\" /><path d=\"M15 10a1 1 0 0 1-1-1\" /><path d=\"M21 4a1 1 0 0 0-1-1\" /><path d=\"M21 9a1 1 0 0 1-1 1\" /><path d=\"m3 7 3 3 3-3\" /><path d=\"M6 10V5a2 2 0 0 1 2-2h2\" /><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\" rx=\"1\" />", "trash-2": "<path d=\"M10 11v6\" /><path d=\"M14 11v6\" /><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\" /><path d=\"M3 6h18\" /><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\" />", "file-image": "<path d=\"M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z\" /><path d=\"M14 2v5a1 1 0 0 0 1 1h5\" /><circle cx=\"10\" cy=\"12\" r=\"2\" /><path d=\"m20 17-1.296-1.296a2.41 2.41 0 0 0-3.408 0L9 22\" />", "circle-check": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"m16 9-5.5 5.5L8 12\" />", "triangle-alert": "<path d=\"m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3\" /><path d=\"M12 9v4\" /><path d=\"M12 17h.01\" />", "circle-x": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"m15 9-6 6\" /><path d=\"m9 9 6 6\" />", "circle-dashed": "<path d=\"M10.1 2.182a10 10 0 0 1 3.8 0\" /><path d=\"M13.9 21.818a10 10 0 0 1-3.8 0\" /><path d=\"M17.609 3.721a10 10 0 0 1 2.69 2.7\" /><path d=\"M2.182 13.9a10 10 0 0 1 0-3.8\" /><path d=\"M20.279 17.609a10 10 0 0 1-2.7 2.69\" /><path d=\"M21.818 10.1a10 10 0 0 1 0 3.8\" /><path d=\"M3.721 6.391a10 10 0 0 1 2.7-2.69\" /><path d=\"M6.391 20.279a10 10 0 0 1-2.69-2.7\" />", "loader-circle": "<path d=\"M21 12a9 9 0 1 1-6.219-8.56\" />", "download": "<path d=\"M12 15V3\" /><path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\" /><path d=\"m7 10 5 5 5-5\" />", "clock": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M12 6v6l4 2\" />", "check": "<path d=\"M20 6 9 17l-5-5\" />", "x": "<path d=\"M18 6 6 18\" /><path d=\"m6 6 12 12\" />", "eye": "<path d=\"M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0\" /><circle cx=\"12\" cy=\"12\" r=\"3\" />", "move": "<path d=\"M12 2v20\" /><path d=\"m15 19-3 3-3-3\" /><path d=\"m19 9 3 3-3 3\" /><path d=\"M2 12h20\" /><path d=\"m5 9-3 3 3 3\" /><path d=\"m9 5 3-3 3 3\" />", "info": "<circle cx=\"12\" cy=\"12\" r=\"10\" /><path d=\"M12 16v-4\" /><path d=\"M12 8h.01\" />"};
 const icon = (n, size = 20, cls = '') => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"${cls ? ` class="${cls}"` : ''}>${ICONS[n] || ''}</svg>`;
 const reduced = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-const wait = (ms) => new Promise((r) => setTimeout(r, reduced() ? 0 : ms));
 const SIDES = ['front', 'back'];
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
 /* Shopify's `t` filter HTML-escapes non-_html keys, so `| t | json` ships &quot; / &#39; literally. Decode once here. */
@@ -171,10 +233,13 @@ class ArtworkUploader extends HTMLElement {
       sizeIndex: parseInt(this.dataset.sizeIndex, 10)
     };
     this.base = { ...this.cfg };
+    const iu = this.dataset.intakeUrl;
+    if (iu && /^https:\/\/|^http:\/\/(localhost|127\.0\.0\.1)[:/]/.test(iu) && this.dataset.intakeKey && window.crypto?.subtle) this.intake = new Intake(iu, this.dataset.intakeKey, this.querySelector('[data-au-ts]'));
     this.dialog = $('dialog'); this.canvas = $('[data-au-canvas]'); this.ctx = this.canvas.getContext('2d');
     this.wrap = $('[data-au-wrap]'); this.drop = $('[data-au-drop]');
     this.state = { front: this.blankSide(), back: this.blankSide() };
-    this.active = 'front'; this.zoom = 1; this.mask = 0.6; this.showGuides = true; this.showCut = true; this.magnify = false; this.landscape = null; this.view3d = false;
+    this.active = 'front'; this.zoom = 1; this.mask = 0.6; this.showGuides = true; this.showCut = true; this.magnify = false; this.landscape = null; this.orientLocked = false; this.view3d = false;
+    this.approved = false; this.termsFromApprove = false;
     this.mode = 'upload';
     this.bind();
     this.setVariant(this.dataset.variant);
@@ -227,7 +292,8 @@ class ArtworkUploader extends HTMLElement {
       trimW: first(num(sp.trim_w_in), b.trimW || null) || 0,
       trimH: first(num(sp.trim_h_in), b.trimH || null) || 0,
       bleed: apparel ? 0 : first(num(sp.bleed_in), b.bleed),
-      safe: apparel ? 0 : first(num(sp.safe_in), b.safe),
+      // Safe zone is 0.125" from the cut line (owner decision): never tighter, whatever a spec/template says.
+      safe: apparel ? 0 : Math.max(first(num(sp.safe_in), b.safe), (first(num(sp.bleed_in), b.bleed) || 0) > 0 ? MIN_SAFE : 0),
       // error below errDpi, warn below warnDpi
       errDpi: first(specMin, large ? 75 : 150),
       warnDpi: first(specWarn, specMin !== null ? Math.max(specMin, large ? 150 : 300) : (large ? 150 : b.minDpi)),
@@ -248,8 +314,21 @@ class ArtworkUploader extends HTMLElement {
     const guide = [decodeEntities(p.guidance), decodeEntities(sp.notes), this.foldFromOption ? fmt(this.t.folds, { n: special.panelCount || 2 }) : ''].filter(Boolean).join('\n');
     this.querySelectorAll('[data-au-guidance]').forEach((e) => { e.textContent = guide; e.hidden = !guide; });
     // Download template: selected size's print_spec template_file, else the profile template.
-    const tplUrl = this.sizeTemplateUrl(sp) || p.template_url || '';
-    this.querySelectorAll('[data-au-template-link]').forEach((tl) => { tl.href = tplUrl || '#'; tl.hidden = !tplUrl; });
+    this.tplUrl = this.sizeTemplateUrl(sp) || p.template_url || '';
+    this.updateTemplateLink();
+  }
+  /** Template download for the selected product / size / variant, labelled with size and orientation. */
+  updateTemplateLink() {
+    const url = this.tplUrl || '';
+    const size = this.spec?.label || (this.trim ? `${r2(this.trim.w)}" × ${r2(this.trim.h)}"` : '');
+    const orient = this.trim && this.trim.w !== this.trim.h ? (this.landscape ? this.t.landscape : this.t.portrait) : '';
+    this.tplLabel = fmt(this.t.template_for, { what: [size, orient].filter(Boolean).join(' · ') });
+    this.querySelectorAll('[data-au-template-link]').forEach((tl) => { tl.href = url || '#'; tl.hidden = !url; tl.title = this.tplLabel; const tx = tl.querySelector('[data-au-tpl-text]'); if (tx) tx.textContent = this.tplLabel; });
+  }
+  tplAnchor(cls = 'au-lnk au-lnk--sm') {
+    if (!this.tplUrl) return null;
+    const a = el('a', cls, `${icon('download', 16)}<span></span>`); a.href = this.tplUrl; a.target = '_blank'; a.rel = 'noopener';
+    a.querySelector('span').textContent = this.tplLabel; return a;
   }
   sizeTemplateUrl(sp) {
     if (!sp) return '';
@@ -270,10 +349,33 @@ class ArtworkUploader extends HTMLElement {
       if (this.cfg.sizeIndex >= 0) size = parseSize(v.options[this.cfg.sizeIndex]);
       if (!size) for (const o of v.options) { size = parseSize(o); if (size) break; }
     }
-    this.trim = size; if (this.landscape === null && size) this.landscape = size.w > size.h;
+    this.trim = size; if (this.landscape === null && size) this.landscape = this.defaultLandscape(size);
     if (size && (size.w > size.h) !== this.landscape) this.trim = { w: size.h, h: size.w };
+    this.updateTemplateLink();
     ['front', 'back'].forEach((s) => this.state[s].source && this.analyze(s, false));
     this.update();
+  }
+  /** Card-sized flat pieces (business cards) default to landscape; profile.default_orientation overrides; else follow the trim. */
+  defaultLandscape(size) {
+    const o = String(this.profile?.default_orientation || '').toLowerCase();
+    if (o === 'landscape' || o === 'horizontal') return true;
+    if (o === 'portrait' || o === 'vertical') return false;
+    if (size.w === size.h) return true;
+    return this.isCard(size) ? true : size.w > size.h;
+  }
+  isCard(size) {
+    const hay = `${this.profile?.name || ''} ${decodeEntities(this.dataset.productTitle || '')}`;
+    return /business\s*card|tarjeta/i.test(hay) || (Math.max(size.w, size.h) <= 3.5 && Math.min(size.w, size.h) <= 2.5);
+  }
+  /** Flat pieces print either way round: the template follows the artwork instead of rotating the art. */
+  get orientFree() {
+    const sp = this.cfg.special;
+    return !!this.trim && this.trim.w !== this.trim.h && !['folds', 'die_cut', 'large_format', 'grommets', 'apparel_area'].some((k) => sp.has(k)) && !shapeKey(this.spec, decodeEntities(this.dataset.productTitle || ''));
+  }
+  setLandscape(on) {
+    if (this.landscape === on) return;
+    this.landscape = on; if (this.trim) this.trim = { w: this.trim.h, h: this.trim.w };
+    this.updateTemplateLink();
   }
   get doc() { // full document = trim + bleed on each side
     if (!this.trim) return null;
@@ -288,17 +390,17 @@ class ArtworkUploader extends HTMLElement {
     this.querySelector('[data-au-open-replace]')?.addEventListener('click', () => this.openStudio());
     q('[data-au-close]').forEach((b) => b.addEventListener('click', () => this.requestClose()));
     this.dialog.addEventListener('cancel', (e) => { if (this.busy && !window.confirm(this.t.busy_close)) e.preventDefault(); else this.abortAll(); });
-    this.dialog.addEventListener('close', () => { this.closeMenu(false); this.querySelector('[data-au-open]').focus(); });
+    this.dialog.addEventListener('close', () => { this.closeMenu(false); const t = this.afterClose; this.afterClose = null; if (t) this.guide(t, { focus: true, msg: true }); else this.querySelector('[data-au-open]').focus(); });
     q('[data-au-input]').forEach((inp) => inp.addEventListener('change', () => this.onFile(inp.dataset.auInput, inp.files[0])));
     q('[data-au-remove]').forEach((b) => b.addEventListener('click', () => this.removeFile(b.dataset.auRemove)));
     q('[data-au-replace]').forEach((b) => b.addEventListener('click', () => this.input(b.dataset.auReplace)?.click()));
     this.querySelector('[data-au-browse]').addEventListener('click', () => this.input(this.active)?.click());
     this.querySelector('[data-au-cancel]').addEventListener('click', () => this.cancelUpload(this.active));
-    this.querySelector('[data-au-confirm]').addEventListener('change', () => this.update());
+    this.querySelector('[data-au-confirm]').addEventListener('change', (e) => { this.update(); if (e.target.checked) this.autoGuide(); });
     this.querySelector('[data-au-later-toggle]')?.addEventListener('change', (e) => { this.mode = e.target.checked ? 'later' : 'upload'; this.update(); });
     q('[data-au-send-later]').forEach((b) => b.addEventListener('click', () => this.sendLater()));
     this.querySelector('[data-au-approve]').addEventListener('click', () => this.approve());
-    this.querySelector('[data-au-policy]').addEventListener('change', () => this.update());
+    this.querySelector('[data-au-policy]').addEventListener('change', (e) => { if (!e.target.checked) this.termsFromApprove = false; this.update(); if (e.target.checked) this.autoGuide(); });
     // The big CTA is also a drop target: dropping a file opens the studio with it loaded.
     const cta = this.querySelector('[data-au-open]');
     ['dragenter', 'dragover'].forEach((t) => cta.addEventListener(t, (e) => { e.preventDefault(); cta.classList.add('is-over'); }));
@@ -307,7 +409,8 @@ class ArtworkUploader extends HTMLElement {
     this.querySelector('[data-au-qa]')?.addEventListener('change', () => this.update());
     // Rewrite the product form payload into an items[] array so the QA fee joins the same /cart/add call.
     // formdata does not bubble; capture at document so the hook survives the buy form being re-rendered on variant change.
-    document.addEventListener('formdata', (e) => { if (e.target.id === this.dataset.formId) this.onFormData(e.formData); }, true);
+    // getAttribute('id'): on a product form, form.id is the <input name="id"> (named-control shadowing), not the form's id.
+    document.addEventListener('formdata', (e) => { if (e.target?.getAttribute?.('id') === this.dataset.formId) this.onFormData(e.formData); }, true);
     // Design Service selector: a paid tier means the customer sends a brief after checkout (no upload gate) and QA is included.
     document.addEventListener('design:change', (e) => { if (e.detail.formId === this.dataset.formId) { this.design = e.detail; this.update(); } });
     // tabs: click + roving arrow keys
@@ -375,13 +478,13 @@ class ArtworkUploader extends HTMLElement {
       if (!start) return; const ppi = this.ppi;
       this.side.x = start.ox + (e.clientX - start.x) * this.cssRatio / ppi; this.side.y = start.oy + (e.clientY - start.y) * this.cssRatio / ppi; this.draw();
     });
-    const end = () => { if (start) { start = null; this.update(); } };
+    const end = () => { if (start) { start = null; this.analyze(this.active, false); this.update(); } };
     this.canvas.addEventListener('pointerup', end); this.canvas.addEventListener('pointercancel', end);
     this.canvas.addEventListener('pointerleave', () => { this.mag = null; this.draw(); });
     // keyboard positioning: arrows nudge, R rotate, +/- scale, Ctrl+Z undo
     this.canvas.addEventListener('keydown', (e) => {
       const step = e.shiftKey ? 0.1 : 0.01; const m = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
-      if (m && this.side.source) { e.preventDefault(); this.push(); this.side.x += m[0]; this.side.y += m[1]; this.update(); }
+      if (m && this.side.source) { e.preventDefault(); this.push(); this.side.x += m[0]; this.side.y += m[1]; this.analyze(this.active, false); this.update(); }
       else if (e.key === '+' || e.key === '=') this.setScale(this.side.scale * 1.05);
       else if (e.key === '-' || e.key === '−') this.setScale(this.side.scale / 1.05);
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); this.act('undo'); }
@@ -394,6 +497,8 @@ class ArtworkUploader extends HTMLElement {
   get brief() { return !!(this.design && this.design.paid); }
   get qaHidden() { return this.brief && this.design.hideQa; }
   onFormData(fd) {
+    // Empty text properties (e.g. untouched notes) would show as blank lines on the order.
+    [...fd.entries()].forEach(([k, v]) => { if (/properties\]?\[/.test(k) && typeof v === 'string' && !v.trim()) fd.delete(k); });
     if (!this.qa) return;
     const link = `au${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
     const n = toItems(fd);
@@ -422,15 +527,16 @@ class ArtworkUploader extends HTMLElement {
     this.update();
   }
   push() { const s = this.side; s.history.push({ rot: s.rot, scale: s.scale, x: s.x, y: s.y }); if (s.history.length > 50) s.history.shift(); }
-  setScale(v) { this.push(); this.side.scale = Math.min(4, Math.max(0.1, v)); this.analyze(this.active, false); this.update(); }
+  setScale(v) { this.push(); this.side.scale = Math.min(4, Math.max(0.1, v)); this.analyze(this.active, false); this.update(); this.autoGuide(); }
   setZoom(z) { this.zoom = Math.min(3, Math.max(0.5, Math.round(z * 4) / 4)); this.querySelector('[data-au-zoom-out]').value = `${Math.round(this.zoom * 100)}%`; this.draw(); }
   act(a, btn) {
     const s = this.side;
     const check = (on) => this.querySelectorAll(`[data-au-act="${a}"]`).forEach((b) => b.setAttribute(b.getAttribute('role') === 'menuitemcheckbox' ? 'aria-checked' : 'aria-pressed', String(on)));
     switch (a) {
-      case 'orientation': this.landscape = !this.landscape; if (this.trim) this.trim = { w: this.trim.h, h: this.trim.w }; SIDES.forEach((k) => this.state[k].source && this.analyze(k, false)); break;
+      case 'orientation': this.orientLocked = true; this.setLandscape(!this.landscape); SIDES.forEach((k) => this.state[k].source && this.analyze(k, false)); break;
       case 'rotate': this.push(); s.rot = (s.rot + 90) % 360; this.fit(s); this.analyze(this.active, false); break;
-      case 'fit': this.push(); this.fit(s); this.analyze(this.active, false); break;
+      case 'fit': { const k = btn?.dataset.side || this.active; const t = this.state[k]; this.active = k; const same = t.scale === 1 && !t.x && !t.y; this.push(); this.fit(t); this.analyze(k, false); this.announce(same ? this.t.fit_already : this.t.fit_done); break; }
+      case 'contain': { const k = btn?.dataset.side || this.active; const t = this.state[k]; this.active = k; this.push(); t.scale = this.containScale(t); t.x = 0; t.y = 0; this.analyze(k, false); this.announce(this.t.contain_done); break; }
       case 'undo': { const h = s.history.pop(); if (h) Object.assign(s, h); this.analyze(this.active, false); break; }
       case 'reset': this.push(); s.rot = 0; this.fit(s); this.analyze(this.active, false); break;
       case 'zoom-in': this.setZoom(this.zoom + 0.25); return;
@@ -443,37 +549,106 @@ class ArtworkUploader extends HTMLElement {
       case 'replace': this.input(btn?.dataset.side || this.active)?.click(); return;
     }
     this.update();
+    if (['fit', 'contain', 'rotate', 'autorotate', 'reset', 'undo', 'orientation'].includes(a)) this.autoGuide();
+  }
+  /** Scale (relative to cover fit) at which the whole artwork fits inside trim + bleed. */
+  containScale(s) {
+    const doc = this.doc; if (!doc || !s.pxW) return 1; const rot = s.rot % 180 !== 0;
+    const w = rot ? s.pxH : s.pxW; const h = rot ? s.pxW : s.pxH;
+    return Math.min(doc.w / w, doc.h / h) / Math.max(doc.w / w, doc.h / h);
   }
   /** Scale 1 == art covers trim+bleed exactly (cover fit), centred. */
   fit(s) { s.scale = 1; s.x = 0; s.y = 0; }
   announce(msg) { const a = this.querySelector('[data-au-alert]'); a.textContent = ''; requestAnimationFrame(() => { a.textContent = msg; }); }
   approve() {
-    const b = this.artBlocked();
+    const b = this.busy ? 'busy' : this.artBlocked();
     if (b) {
-      this.announce(this.t[b]);
+      const step = this.nextStep(true);
+      if (step) { this.guide(step, { focus: true, msg: true }); return; }
+      this.announce(b === 'busy' ? this.t.analyzing : this.t[b]);
       if (b === 'confirm_needed') this.querySelector('[data-au-confirm]').focus();
       else if (b === 'art_required') this.input(this.active)?.focus();
       else this.querySelector('[data-au-checklist] [data-au-fix], [data-au-checklist] li')?.focus?.();
       return;
     }
-    this.dialog.close(); this.update();
+    if (!this.brief && this.mode !== 'later') {
+      const pol = this.querySelector('[data-au-policy]');
+      if (!pol.checked) { pol.checked = true; this.termsFromApprove = true; }
+      this.approved = true;
+    }
+    this.update();
+    const next = this.nextStep(false);
+    this.afterClose = next || { el: this.buyButtons()[0], key: 'buy' };
+    this.dialog.close();
+  }
+  /** A new or removed file voids the approval and any terms acceptance that came from it. */
+  resetApproval() {
+    if (this.termsFromApprove) { const pol = this.querySelector('[data-au-policy]'); pol.checked = false; this.querySelector('[data-au-policy-prop]').value = ''; }
+    this.approved = false; this.termsFromApprove = false;
   }
   sendLater() {
     const t = this.querySelector('[data-au-later-toggle]'); if (!t) return;
     t.checked = true; this.mode = 'later'; this.update(); this.dialog.close();
   }
 
+  /* ---------- original file -> R2 (see Intake) ---------- */
+  /** Page-provided session (post-order upload page: order already verified there). */
+  useSession(session, meta) { if (!this.intake) return; this.intake.session = session; this.intake.exp = Date.now() + 2 * 3600 * 1000; this.intakeMeta = meta || {}; }
+  variantLabel() { return (this.variantOptions || []).join(' / '); }
+  nativeName(side) { return `properties[Artwork ${side === 'front' ? 'Front' : 'Back'}]`; }
+  stopOriginal(side) {
+    const s = this.state[side]; if (s?.ctl && s.remote?.phase === 'uploading') this.intake?.abort(s.ctl);
+    const inp = this.input(side); if (inp && !this.intake) inp.setAttribute('name', this.nativeName(side));
+  }
+  thumbJpeg(s) {
+    if (!s.source || !s.pxW) return null;
+    const k = Math.min(1, 480 / Math.max(s.pxW, s.pxH)); const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(s.pxW * k)); c.height = Math.max(1, Math.round(s.pxH * k));
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(s.source, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.8);
+  }
+  async sendOriginal(side, s, file) {
+    const inp = this.input(side);
+    if (!this.intake) { inp.setAttribute('name', this.nativeName(side)); return; }
+    // The original goes to R2; the native input must not also post it to Shopify.
+    inp.removeAttribute('name');
+    s.remote = { phase: 'uploading', p: 0 };
+    s.ctl.client = () => ({ dpi: s.dpi || undefined, color: s.color ? String(s.color).toUpperCase() : undefined, pxW: s.pxW || undefined, pxH: s.pxH || undefined, pages: s.pdf?.pages, check: this.sideCheck(side) });
+    s.ctl.thumb = () => this.thumbJpeg(s);
+    const meta = { side, product: this.intakeMeta?.product || this.dataset.productTitle || '', variant: this.intakeMeta?.variant || this.variantLabel() };
+    try {
+      const f = await this.intake.upload(file, meta, (p) => { s.remote.p = p; this.renderProgress(); }, s.ctl);
+      if (this.state[side] !== s) return;
+      s.remote = { phase: 'done', ...f };
+      this.announce(fmt(this.t.original_saved, { side: this.t[side], ref: f.ref }));
+    } catch (e) {
+      if (this.state[side] !== s || e.code === 'cancelled') return;
+      console.warn('[artwork-intake]', e.code);
+      if (e.fatal) s.remote = { phase: 'rejected', code: e.code };
+      else if (file.size <= 20 * 1048576) { s.remote = { phase: 'fallback', code: e.code }; inp.setAttribute('name', this.nativeName(side)); }
+      else s.remote = { phase: 'failed', code: e.code };
+      if (s.phase === 'done') this.analyze(side, false);
+    }
+    this.update(); this.autoGuide();
+  }
+  sideCheck(side) {
+    const iss = this.state[side].issues; const e = iss.filter((i) => i.level === 'error').length; const w = iss.filter((i) => i.level === 'warning').length;
+    return e ? `${e} error(s)` : w ? `${w} warning(s)${this.querySelector('[data-au-confirm]')?.checked ? ', accepted by customer' : ''}` : 'OK';
+  }
+  get uploading() { return (this.cfg.sides === 2 ? SIDES : ['front']).some((k) => this.state[k].remote?.phase === 'uploading'); }
+
   /* ---------- file intake ---------- */
   removeFile(side) {
+    this.resetApproval(); this.stopOriginal(side);
     const inp = this.input(side); inp.value = ''; this.state[side] = this.blankSide(); this.update();
     (this.querySelector(`[data-au-tile="${side}"] .au-dz input`) || inp).focus();
   }
   cancelUpload(side, silent) {
-    const s = this.state[side]; s.reader?.abort(); s.cancelled = true;
+    const s = this.state[side]; s.reader?.abort(); s.cancelled = true; this.stopOriginal(side);
     this.input(side).value = ''; this.state[side] = this.blankSide();
     if (!silent) { this.update(); this.querySelector('[data-au-browse]').focus(); }
   }
-  /** Read the file locally with progress (the actual transfer happens with the cart form). */
+  /** Read the file header locally (colour detection). The original File is sent untouched with the cart form. */
   readWithProgress(s, file) {
     return new Promise((resolve, reject) => {
       const r = new FileReader(); s.reader = r;
@@ -483,17 +658,21 @@ class ArtworkUploader extends HTMLElement {
     });
   }
   async onFile(side, file) {
+    this.resetApproval(); this.stopOriginal(side);
     const s = this.blankSide(); this.state[side] = s; s.file = file || null;
     if (!file) return this.update();
     if (this.active !== side) this.tab(side);
     s.ext = (file.name.split('.').pop() || '').toLowerCase();
     if (!this.cfg.formats.includes(s.ext)) { s.phase = 'done'; s.issues = [this.issue('error', 'bad_format', { name: file.name, formats: this.cfg.formats.filter((f) => f !== 'jpeg' && f !== 'tiff').join(', ').toUpperCase() })]; return this.update(); }
     if (file.size > this.cfg.maxBytes) { s.phase = 'done'; s.issues = [this.issue('error', 'too_large', { name: file.name, size: r2(file.size / 1048576), max: r2(this.cfg.maxBytes / 1048576) })]; return this.update(); }
-    s.phase = 'uploading'; this.update();
+    s.phase = 'uploading';
+    let ready; s.ctl = { ready: new Promise((r) => { ready = r; }) };
+    this.sendOriginal(side, s, file);
+    this.update();
     let buf;
-    try { buf = await this.readWithProgress(s, file); await wait(250); } catch (err) {
+    try { buf = await this.readWithProgress(s, file.slice(0, 256 * 1024)); } catch (err) {
       if (s.cancelled || this.state[side] !== s) return;
-      s.phase = 'done'; s.issues = [this.issue('error', 'err_upload')]; return this.update();
+      s.phase = 'done'; s.issues = [this.issue('error', 'err_upload')]; ready(); return this.update();
     }
     if (this.state[side] !== s) return;
     s.phase = 'analyzing'; this.update();
@@ -505,10 +684,12 @@ class ArtworkUploader extends HTMLElement {
         await this.loadPdf(s, file);
       }
     } catch (err) { console.warn('[artwork-uploader]', err); s.loadError = true; }
-    await wait(700);
     if (this.state[side] !== s) return;
-    s.phase = 'done'; this.analyze(side, true); this.update();
-    const n = this.counts(); this.announce(this.summaryText(n));
+    s.phase = 'done';
+    const msg = this.matchOrientation(side);
+    this.analyze(side, true); ready(); this.update();
+    const n = this.counts(); this.announce([msg, this.summaryText(n)].filter(Boolean).join(' '));
+    this.autoGuide();
   }
   async loadPdf(s, file) {
     const pdfjs = await loadPdfjs();
@@ -520,6 +701,70 @@ class ArtworkUploader extends HTMLElement {
     c.width = Math.ceil(v2.width); c.height = Math.ceil(v2.height);
     await page.render({ canvasContext: c.getContext('2d'), viewport: v2 }).promise;
     s.source = c; s.pxW = c.width; s.pxH = c.height;
+  }
+
+  /** First artwork on a flat piece decides landscape vs portrait (no forced rotation). Returns a message or ''. */
+  matchOrientation(side) {
+    const s = this.state[side]; if (!this.orientFree || this.orientLocked) return '';
+    const other = SIDES.find((k) => k !== side && this.state[k].phase === 'done' && (this.state[k].pxW || this.state[k].pdf));
+    if (other) return '';
+    const w = s.pdf ? s.pdf.wIn : s.pxW; const h = s.pdf ? s.pdf.hIn : s.pxH;
+    if (!w || !h || w === h) return '';
+    const land = w > h; if (land === this.landscape) return '';
+    this.setLandscape(land); SIDES.forEach((k) => { if (k !== side && this.state[k].source) this.analyze(k, false); });
+    return fmt(this.t.orient_matched, { o: land ? this.t.landscape : this.t.portrait });
+  }
+
+  /* ---------- guidance (state machine) ---------- */
+  /** Next thing the customer has to do. inDialog: target controls inside the studio, else on the product card. */
+  nextStep(inDialog) {
+    if (this.busy) return null;
+    const later = this.brief || this.mode === 'later';
+    const needed = this.cfg.sides === 2 ? SIDES : ['front'];
+    const dlg = inDialog ?? this.dialog.open;
+    if (!later) {
+      const miss = needed.find((k) => !this.state[k].file);
+      if (miss) return dlg ? { key: `need_${miss}`, side: miss, el: this.querySelector(`[data-au-tile="${miss}"] .au-dz`), focusEl: this.input(miss), alt: this.querySelector('[data-au-browse]') } : { key: this.counts().any ? `need_${miss}` : 'art_required', el: this.querySelector('[data-au-open]'), open: !!this.counts().any };
+      const errSide = needed.find((k) => this.state[k].issues.some((i) => i.level === 'error'));
+      if (errSide) return dlg ? { key: 'blocked', side: errSide, el: this.querySelector(`[data-au-tile="${errSide}"]`), focusEl: this.querySelector(`[data-au-tile="${errSide}"] [data-au-replace]`) } : { key: 'blocked', el: this.querySelector('[data-au-open]'), open: true };
+      const ack = this.querySelector('[data-au-confirm]');
+      if (this.allIssues().some((i) => i.level === 'warning') && !ack.checked) return dlg ? { key: 'confirm_needed', el: this.querySelector('[data-au-ack]'), focusEl: ack } : { key: 'confirm_needed', el: this.querySelector('[data-au-open]'), open: true };
+      if (dlg) return { key: 'approve', el: this.querySelector('[data-au-approve]') };
+    }
+    if (!dlg && !this.querySelector('[data-au-policy]').checked) return { key: 'policy_required', el: this.querySelector('[data-au-policy-row]'), focusEl: this.querySelector('[data-au-policy]') };
+    if (!later && !dlg && this.uploading) return { key: 'uploading', el: this.querySelector('[data-au-status]') };
+    return null;
+  }
+  /** Highlight a step: pulse ring (3 cycles; steady outline with reduced motion), optional focus and message. */
+  guide(step, { focus = false, msg = false } = {}) {
+    if (!step) return;
+    if (step.open && !this.dialog.open) { this.openStudio(); requestAnimationFrame(() => this.guide(this.nextStep(true), { focus, msg })); return; }
+    if (step.side && this.active !== step.side) this.tab(step.side);
+    let target = step.el; let focusEl = step.focusEl;
+    if (step.alt && (!target || !target.getClientRects().length || window.matchMedia?.('(max-width: 639px)').matches)) { target = step.alt; focusEl = step.alt; }
+    if (!target || !target.getClientRects().length) return;
+    this.querySelectorAll('.au-pulse').forEach((x) => x.classList.remove('au-pulse'));
+    document.querySelectorAll('.au-pulse').forEach((x) => x.classList.remove('au-pulse'));
+    void target.offsetWidth; target.classList.add('au-pulse');
+    const stop = () => { target.classList.remove('au-pulse'); target.removeEventListener('animationend', onEnd); };
+    const onEnd = (e) => { if (e.target === target && !reduced()) stop(); };
+    target.addEventListener('animationend', onEnd);
+    ['pointerdown', 'keydown', 'change'].forEach((ev) => target.addEventListener(ev, stop, { once: true }));
+    if (focus) {
+      target.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+      const f = focusEl || target; (f.matches?.('input,button,a,select,textarea,[tabindex]') ? f : target.querySelector('input,button,a') || f).focus({ preventScroll: true });
+    }
+    const text = fmt(this.t[`next_${step.key}`] || this.t[step.key] || '', { p: this.remoteProgress() });
+    if (msg && text) this.announce(text);
+  }
+  /** Proactive hint after a state change (no focus move): the next control pulses. */
+  autoGuide() {
+    requestAnimationFrame(() => {
+      const st = this.nextStep();
+      if (!st) { if (!this.dialog.open && !this.blocked()) this.guide({ key: 'buy', el: this.buyButtons()[0] }); return; }
+      if (this.dialog.open && st.key.startsWith('need_') && !this.counts().any) return; // nothing uploaded yet: no nagging
+      this.guide(st);
+    });
   }
 
   /* ---------- preflight ---------- */
@@ -553,8 +798,7 @@ class ArtworkUploader extends HTMLElement {
     } else if (doc && s.pxW && !s.pdf) {
       const artLand = artW > artH; const docLand = doc.w > doc.h;
       if (artW !== artH && doc.w !== doc.h && artLand !== docLand) out.push(this.issue('warning', 'orientation', { name }, { fix: side }));
-      const ra = artW / artH; const rd = doc.w / doc.h;
-      if (artLand === docLand && Math.abs(ra / rd - 1) > 0.02) out.push(this.issue(sp.has('apparel_area') ? 'info' : 'warning', 'aspect', { ar: r2(ra), tr: r2(rd) }));
+      if (artLand === docLand || artW === artH || doc.w === doc.h) out.push(...this.placementIssues(s, side));
       const dpi = Math.floor(this.effectiveDpi(s));
       if (dpi < this.cfg.errDpi) out.push(this.issue('error', 'dpi_too_low', { dpi, min: this.cfg.warnDpi, err: this.cfg.errDpi }));
       else if (dpi < this.cfg.warnDpi) out.push(this.issue('warning', 'dpi_low', { dpi, min: this.cfg.warnDpi }));
@@ -562,7 +806,40 @@ class ArtworkUploader extends HTMLElement {
       s.dpi = dpi;
       if (s.color === 'cmyk') out.push(this.issue('ok', 'cmyk')); else out.push(this.issue('info', 'rgb'));
     }
+    if (s.remote?.phase === 'rejected') out.unshift(this.issue('error', 'intake_rejected', { name: s.file?.name || '' }));
+    else if (s.remote?.phase === 'failed') out.unshift(this.issue('error', 'intake_failed', { name: s.file?.name || '' }));
     s.issues = out;
+  }
+  /**
+   * Placement check on the real geometry (inches): how much art is cut off past the document edge and whether any
+   * edge is left uncovered, compared with the bleed and safe zone. Trimming that stays inside the bleed is harmless.
+   */
+  placement(s) {
+    const doc = this.doc; const rot = s.rot % 180 !== 0; const w = rot ? s.pxH : s.pxW; const h = rot ? s.pxW : s.pxH;
+    const ap = this.cfg.special.has('apparel_area');
+    const k = (ap ? Math.min(doc.w / w, doc.h / h) : Math.max(doc.w / w, doc.h / h)) * s.scale;
+    const aw = w * k; const ah = h * k; const L = doc.w / 2 + s.x - aw / 2; const T = doc.h / 2 + s.y - ah / 2;
+    const e = { left: [-L, L], right: [L + aw - doc.w, doc.w - L - aw], top: [-T, T], bottom: [T + ah - doc.h, doc.h - T - ah] };
+    const crop = {}; const gap = {}; Object.entries(e).forEach(([n, [c, g]]) => { crop[n] = Math.max(0, c); gap[n] = Math.max(0, g); });
+    return { crop, gap, maxCrop: Math.max(...Object.values(crop)), maxGap: Math.max(...Object.values(gap)) };
+  }
+  placementIssues(s, side) {
+    if (this.cfg.special.has('apparel_area')) return [];
+    const b = this.cfg.bleed; const safe = this.cfg.safe; const tol = 0.005; const p = this.placement(s);
+    const edges = (o, min) => Object.keys(o).filter((n) => o[n] > min).map((n) => this.t[`edge_${n}`]).join(', ');
+    const inch = (v) => (Math.round(v * 100) / 100).toFixed(2);
+    const out = [];
+    if (p.maxGap > tol) {
+      const key = p.maxGap > b + tol ? 'gap_trim' : 'gap_bleed';
+      out.push(this.issue('warning', key, { edges: edges(p.gap, tol), g: inch(p.maxGap) }, { fix: 'fit', side, tpl: true }));
+    }
+    if (p.maxCrop > b + tol) {
+      const moved = Math.abs(s.scale - 1) > 0.001 || Math.abs(s.x) > 0.001 || Math.abs(s.y) > 0.001;
+      out.push(this.issue('warning', 'crop', { edges: edges(p.crop, b + tol), c: inch(p.maxCrop), safe: inch(b + safe) }, { fix: moved ? 'fit' : 'contain', side, tpl: true }));
+    } else if (p.maxCrop > tol && p.maxGap <= tol) {
+      out.push(this.issue('ok', 'crop_ok', { c: inch(p.maxCrop) }, { show: true }));
+    } else if (p.maxGap <= tol) out.push(this.issue('ok', 'fit_ok'));
+    return out;
   }
   /** Pixels across the inches the art occupies when placed (cover-fit * user scale). */
   effectiveDpi(s) {
@@ -587,17 +864,18 @@ class ArtworkUploader extends HTMLElement {
     if (this.brief || this.mode === 'later') return false;
     const needed = this.cfg.sides === 2 ? ['front', 'back'] : ['front'];
     if (!needed.some((k) => this.state[k].file)) return 'art_required';
+    const miss = needed.find((k) => !this.state[k].file); if (miss) return `need_${miss}`;
     const issues = this.allIssues();
     if (issues.some((i) => i.level === 'error')) return 'blocked';
     if (issues.some((i) => i.level === 'warning') && !this.querySelector('[data-au-confirm]').checked) return 'confirm_needed';
+    if (this.uploading) return 'uploading';
     return false;
   }
   blocked() { return this.artBlocked() || (this.querySelector('[data-au-policy]').checked ? false : 'policy_required'); }
   explain(b) {
-    this.querySelector('[data-au-status]').textContent = this.t[b];
-    if (b === 'policy_required') { if (this.dialog.open) this.dialog.close(); const p = this.querySelector('[data-au-policy]'); p.scrollIntoView({ block: 'center', behavior: 'smooth' }); p.focus({ preventScroll: true }); }
-    else if (b === 'art_required') { this.scrollIntoView({ block: 'start', behavior: 'smooth' }); this.querySelector('[data-au-open]').focus({ preventScroll: true }); }
-    else this.openStudio();
+    const step = this.nextStep(false);
+    this.querySelector('[data-au-status-text]').textContent = fmt(this.t[`next_${step?.key}`] || this.t[b], { p: this.remoteProgress() });
+    if (step) this.guide(step, { focus: true, msg: true }); else this.openStudio();
   }
   guard(e) {
     if (e.target !== this.form) return;
@@ -660,8 +938,8 @@ class ArtworkUploader extends HTMLElement {
     const row = (id, label, detail, keys, fallback, fix) => {
       const hits = pick(keys); hits.forEach((i) => used.add(i));
       let st = fallback; let text = detail;
-      hits.forEach((i) => { const l = lv(i.level); if (LEVEL_RANK[l] >= LEVEL_RANK[st] || st === 'wait') { st = l; if (i.level !== 'ok') text = i.text; } });
-      return { id, label, detail: text, st, fix: st === 'warn' || st === 'err' ? (typeof fix === 'function' ? fix(hits) : fix) : null };
+      hits.forEach((i) => { const l = lv(i.level); if (LEVEL_RANK[l] >= LEVEL_RANK[st] || st === 'wait') { st = l; if (i.level !== 'ok' || i.show) text = i.text; } });
+      return { id, label, detail: text, st, tpl: (st === 'warn' || st === 'err') && hits.some((i) => i.tpl || ['pdf_size', 'pdf_no_bleed', 'orientation', 'dpi_low', 'dpi_too_low'].includes(i.key)), fix: st === 'warn' || st === 'err' ? (typeof fix === 'function' ? fix(hits) : fix) : null };
     };
     if (s.phase !== 'done') {
       const st = s.phase === 'empty' ? 'wait' : 'run';
@@ -675,7 +953,7 @@ class ArtworkUploader extends HTMLElement {
     rows.push(row('size', this.t.ck_size, doc ? fmt(this.t.ck_size_detail, { w: r2(doc.w), h: r2(doc.h) }) : this.t.no_template, ['pdf_ok', 'pdf_no_bleed', 'pdf_size', 'orientation', 'no_template'], s.source || s.pdf ? 'ok' : 'review', (h) => (h.some((i) => i.key === 'orientation') ? 'autorotate' : 'replace')));
     if (s.pdf) rows.push({ id: 'dpi', label: this.t.ck_dpi, detail: this.t.ck_dpi_vector, st: 'review' });
     else rows.push(row('dpi', this.t.ck_dpi, fmt(this.t.ck_dpi_detail, { dpi: this.cfg.warnDpi }), ['dpi_ok', 'dpi_low', 'dpi_too_low'], s.source ? 'ok' : 'review', 'replace'));
-    if (!s.pdf && s.source) { const rot = s.rot % 180 !== 0; const ar = rot ? s.pxH / s.pxW : s.pxW / s.pxH; rows.push(row('ratio', this.t.ck_ratio, doc ? `${r2(ar)} · ${this.t.template_short} ${r2(doc.w / doc.h)}` : `${r2(ar)}`, ['aspect'], 'ok', 'fit')); }
+    if (!s.pdf && s.source && !sp.has('apparel_area')) rows.push(row('ratio', this.t.ck_fit, doc ? fmt(this.t.ck_fit_detail, { w: r2(doc.w), h: r2(doc.h) }) : '', ['crop', 'crop_ok', 'gap_trim', 'gap_bleed', 'fit_ok'], 'ok', (h) => (h.find((i) => i.fix) || {}).fix || 'fit'));
     if (sp.has('apparel_area')) {
       rows.push(row('area', this.t.ck_area, this.t.lg_area, ['apparel'], 'ok', 'fit'));
       rows.push({ id: 'bg', label: this.t.ck_bg, detail: '', st: s.ext === 'png' ? 'ok' : 'review' });
@@ -698,9 +976,12 @@ class ArtworkUploader extends HTMLElement {
     if (n.warn) return fmt(n.warn === 1 ? this.t.sum_warn_one : this.t.sum_warn, { n: n.warn });
     return this.t.sum_pass;
   }
+  remoteProgress() { const l = SIDES.map((k) => this.state[k]).filter((s) => s.remote?.phase === 'uploading'); return l.length ? Math.round(l.reduce((a, s) => a + s.remote.p, 0) / l.length) : 100; }
+  artBlockedExceptUpload() { const b = this.artBlocked(); return b && b !== 'uploading' ? b : false; }
   sideStatus(k) {
     const s = this.state[k];
     if (!s.file) return { cls: 'pend', label: this.t.badge_needed, ic: 'circle-dashed', dot: '' };
+    if (s.remote?.phase === 'uploading' && s.phase === 'done' && !s.issues.some((i) => i.level === 'error')) return { cls: 'run', label: fmt(this.t.badge_sending, { p: s.remote.p }), ic: 'loader-circle', dot: '' };
     if (s.phase === 'uploading' || s.phase === 'analyzing') return { cls: 'run', label: this.t.badge_checking, ic: 'loader-circle', dot: '' };
     const e = s.issues.filter((i) => i.level === 'error').length; const w = s.issues.filter((i) => i.level === 'warning').length;
     if (e) return { cls: 'err', label: fmt(e === 1 ? this.t.badge_err_one : this.t.badge_err, { n: e }), ic: 'circle-x', dot: 'err' };
@@ -713,7 +994,13 @@ class ArtworkUploader extends HTMLElement {
     bar.setAttribute('aria-valuenow', s.progress); bar.style.setProperty('--p', `${s.progress}%`);
     const mb = (b) => r2(b / 1048576);
     if (s.file) this.querySelector('[data-au-up-text]').textContent = fmt(this.t.uploading, { file: s.file.name, p: s.progress, x: mb((s.file.size * s.progress) / 100), y: mb(s.file.size) });
-    SIDES.forEach((k) => { const fb = this.querySelector(`[data-au-tile="${k}"] [data-au-filebar]`); fb.hidden = this.state[k].phase !== 'uploading'; fb.style.setProperty('--p', `${this.state[k].progress}%`); });
+    SIDES.forEach((k) => {
+      const st = this.state[k]; const fb = this.querySelector(`[data-au-tile="${k}"] [data-au-filebar]`); const remote = st.remote?.phase === 'uploading';
+      fb.hidden = st.phase !== 'uploading' && !remote; fb.style.setProperty('--p', `${remote ? st.remote.p : st.progress}%`);
+      if (remote) { const b = this.querySelector(`[data-au-side-badge="${k}"]`); if (b) b.innerHTML = this.badge(this.sideStatus(k)); }
+    });
+    const pu = this.querySelector('[data-au-status-text]');
+    if (pu && this.uploading && !this.artBlockedExceptUpload() && this.querySelector('[data-au-policy]')?.checked) pu.textContent = fmt(this.t.next_uploading, { p: this.remoteProgress() });
   }
   update() {
     const issues = this.allIssues();
@@ -772,16 +1059,25 @@ class ArtworkUploader extends HTMLElement {
       li.innerHTML = `<span class="au-ic--${r.st}">${icon(ICON_FOR[r.st], 20, r.st === 'run' ? 'au-spin' : '')}</span><span><b></b><small></small></span><span class="au__st au__st--${r.st}">${esc(this.t[`st_${r.st}`])}</span>`;
       li.querySelector('b').textContent = r.label; li.querySelector('small').textContent = r.detail || '';
       if (r.fix) {
-        const map = { fit: ['scan', this.t.fix_fit], replace: ['replace', this.t.fix_replace], autorotate: ['rotate-cw', this.t.auto_rotate] }; const [ic, label] = map[r.fix];
+        const map = { fit: ['scan', this.t.fix_fit], contain: ['scan', this.t.fix_contain], replace: ['replace', this.t.fix_replace], autorotate: ['rotate-cw', this.t.auto_rotate] }; const [ic, label] = map[r.fix];
         const b = el('button', 'au-btn au-btn--outline au-btn--sm au-fix', `${icon(ic, 16)}<span></span>`); b.type = 'button'; b.dataset.auFix = r.fix; b.dataset.side = this.active; b.querySelector('span').textContent = label;
         b.addEventListener('click', () => this.act(r.fix, b)); li.append(b);
       }
+      if (r.tpl) { const a = this.tplAnchor(); if (a) li.querySelector('span:nth-of-type(2)').append(a); }
       ck.append(li);
     });
     const ul = this.querySelector('[data-au-warnings]'); ul.replaceChildren();
     const otherNotes = SIDES.filter((k) => k !== this.active && neededSides.includes(k)).flatMap((k) => this.state[k].issues.filter((i) => i.level === 'error' || i.level === 'warning').map((i) => ({ ...i, side: k })));
-    [...notes, ...otherNotes].forEach((i) => { const li = el('li', `is-${i.level}`); li.textContent = `${this.t[i.side]}: ${i.text}`; ul.append(li); });
-    this.querySelector('[data-au-notes-wrap]').hidden = !ul.children.length;
+    [...notes, ...otherNotes].forEach((i) => {
+      const li = el('li', `is-${i.level}`); li.append(`${this.t[i.side]}: ${i.text}`);
+      if (i.level === 'error' || i.level === 'warning') { const a = this.tplAnchor(); if (a) { li.append(' '); li.append(a); } }
+      ul.append(li);
+    });
+    const hasNotes = !!ul.children.length;
+    const tplLi = this.querySelector('[data-au-notes-tpl]');
+    if (tplLi) { tplLi.replaceChildren(); const a = this.tplAnchor('au-lnk'); if (a) tplLi.append(a); tplLi.hidden = !a; }
+    this.querySelector('[data-au-notes-wrap]').hidden = !hasNotes && !(tplLi && !tplLi.hidden && this.counts().any);
+    this.querySelector('[data-au-notes-title]')?.toggleAttribute('hidden', !hasNotes);
     const total = n.err + n.warn;
     this.querySelector('[data-au-badge]').innerHTML = !n.any ? '' : this.busy ? this.badge({ cls: 'run', label: this.t.badge_checking, ic: 'loader-circle' }) : n.err ? this.badge({ cls: 'err', label: fmt(n.err === 1 ? this.t.badge_err_one : this.t.badge_err, { n: n.err }), ic: 'circle-x' }) : n.warn ? this.badge({ cls: 'warn', label: fmt(n.warn === 1 ? this.t.badge_warn_one : this.t.badge_warn, { n: n.warn }), ic: 'triangle-alert' }) : this.badge({ cls: 'ok', label: this.t.badge_ready, ic: 'circle-check' });
     const sum = this.querySelector('[data-au-summary]'); sum.textContent = this.summaryText(n); sum.className = `au__sum${!n.any || this.busy ? '' : n.err ? ' is-err' : n.warn ? ' is-warn' : ' is-ok'}`;
@@ -824,7 +1120,14 @@ class ArtworkUploader extends HTMLElement {
     const qb = this.querySelector('[data-au-qa-badge]'); if (qb) qb.hidden = !later;
     this.writeProps(issues);
     if (later) this.querySelectorAll('[data-au-prop]').forEach((e) => { e.disabled = true; });
-    const b = this.blocked(); this.querySelector('[data-au-status]').textContent = b ? this.t[b] : this.t.gate_ok;
+    const b = this.blocked();
+    const pdpStep = this.nextStep(false);
+    const stEl = this.querySelector('[data-au-status]');
+    stEl.dataset.state = b ? 'todo' : 'ok';
+    this.querySelector('[data-au-status-text]').textContent = b ? fmt(this.t[`next_${pdpStep?.key}`] || this.t[b], { p: this.remoteProgress() }) : (this.termsFromApprove ? `${this.t.terms_from_approve} ${this.t.gate_ok}` : this.t.gate_ok);
+    const dlgStep = this.dialog.open ? this.nextStep(true) : null;
+    const nx = this.querySelector('[data-au-next]');
+    if (nx) { const txt = dlgStep && this.counts().any ? this.t[`next_${dlgStep.key}`] || '' : ''; nx.querySelector('span').textContent = txt; nx.hidden = !txt; }
     this.applyGate(); this.draw();
   }
   /** Small preview of the art in a thumb slot (cached per source). */
@@ -835,12 +1138,27 @@ class ArtworkUploader extends HTMLElement {
   }
   writeProps(issues) {
     const has = this.state.front.file || this.state.back.file;
-    const summary = issues.filter((i) => i.level !== 'ok').map((i) => `${this.t[i.side]}: ${i.text}`).join(' | ') || this.t.no_warnings;
-    const fit = ['front', 'back'].filter((k) => this.state[k].file).map((k) => { const s = this.state[k]; return `${this.t[k]}: rot ${s.rot}°, scale ${Math.round(s.scale * 100)}%, offset ${r2(s.x)}in,${r2(s.y)}in${s.dpi ? `, ${s.dpi} dpi` : ''}`; }).join(' | ');
+    const sides = (this.cfg.sides === 2 ? SIDES : ['front']).filter((k) => this.state[k].file);
+    const ack = this.querySelector('[data-au-confirm]').checked;
+    const summary = sides.map((k) => {
+      const w = issues.filter((i) => i.side === k && i.level === 'warning').length; const e = issues.filter((i) => i.side === k && i.level === 'error').length;
+      return `${this.t[k]} ${e ? fmt(this.t.prop_err, { n: e }) : w ? fmt(w === 1 ? this.t.prop_warn_one : this.t.prop_warn, { n: w }) + (ack ? ` ${this.t.prop_accepted}` : '') : this.t.prop_ok}`;
+    }).join(' · ');
+    const moved = (s) => s.rot || Math.abs(s.scale - 1) > 0.001 || Math.abs(s.x) > 0.001 || Math.abs(s.y) > 0.001;
+    const fit = sides.filter((k) => moved(this.state[k])).map((k) => { const s = this.state[k]; return `${this.t[k]}: rot ${s.rot}°, scale ${Math.round(s.scale * 100)}%, offset ${r2(s.x)}in,${r2(s.y)}in`; }).join(' | ');
     const raw = { v: 1, trim: this.trim, bleed: this.cfg.bleed, safe: this.cfg.safe, minDpi: this.cfg.minDpi, sides: this.cfg.sides, confirmed: this.querySelector('[data-au-confirm]').checked,
       files: Object.fromEntries(['front', 'back'].filter((k) => this.state[k].file).map((k) => { const s = this.state[k]; return [k, { name: s.file.name, bytes: s.file.size, ext: s.ext, px: [s.pxW, s.pxH], pdf: s.pdf, color: s.color, dpi: s.dpi, rot: s.rot, scale: r2(s.scale), x: r2(s.x), y: r2(s.y) }]; })),
       issues: issues.map((i) => ({ side: i.side, level: i.level, key: i.key })) };
-    const set = (k, v) => { const el = this.querySelector(`[data-au-prop="${k}"]`); el.value = v; el.disabled = !has; };
+    const set = (k, v) => { const el = this.querySelector(`[data-au-prop="${k}"]`); if (!el) return; el.value = v; el.disabled = !has || !v; };
+    // R2 originals: a readable line + small preview per side; ids (hidden) let the order webhook file them under the order.
+    const remote = sides.filter((k) => this.state[k].remote?.phase === 'done');
+    SIDES.forEach((k) => {
+      const r = remote.includes(k) ? this.state[k].remote : null;
+      set(`file_${k}`, r ? `${r.name} · ${r2(r.size / 1048576)} MB · ${fmt(this.t.prop_ref, { ref: r.ref })}` : '');
+      set(`preview_${k}`, r?.preview || '');
+    });
+    set('ids', remote.map((k) => `${k}:${this.state[k].remote.id}`).join(','));
+    Object.keys(raw.files).forEach((k) => { const r = this.state[k].remote; if (r?.phase === 'done') Object.assign(raw.files[k], { id: r.id, sha256: r.sha256 }); else if (r) raw.files[k].intake = r.phase; });
     set('summary', summary.slice(0, 1000)); set('fit', fit); set('raw', JSON.stringify(raw));
   }
   get cssRatio() { const r = this.canvas.getBoundingClientRect(); return r.width ? this.canvas.width / r.width : 1; }
