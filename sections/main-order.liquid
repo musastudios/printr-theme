@@ -14,7 +14,7 @@
             <tr>
               <th scope="row">
                 <a href="{{ line.url }}">{{ line.title | escape }}</a>
-                {%- for p in line.properties -%}{%- unless p.last == blank or p.first.first == '_' -%}<br><small>{{ p.first }}: {%- if p.last contains '/uploads/' and p.last contains 'cdn.shopify.com' -%} <a href="{{ p.last }}" target="_blank" rel="noopener" class="link">{{ 'artwork.view_file' | t }}</a>{%- else %} {{ p.last }}{%- endif -%}</small>{%- endunless -%}{%- endfor -%}
+                {%- for p in line.properties -%}{%- unless p.last == blank or p.first.first == '_' -%}<br><small>{{ p.first }}: {%- if p.first contains ' preview' and p.last contains '/p/' -%} <a href="{{ p.last }}" target="_blank" rel="noopener" class="link">{{ 'artwork.view_preview' | t }}</a>{%- elsif p.last contains '/uploads/' and p.last contains 'cdn.shopify.com' -%} <a href="{{ p.last }}" target="_blank" rel="noopener" class="link">{{ 'artwork.view_file' | t }}</a>{%- else %} {{ p.last }}{%- endif -%}</small>{%- endunless -%}{%- endfor -%}
                 {%- if line.fulfillment -%}<br><small>{%- assign ful_date = line.fulfillment.created_at | date: format: 'date' -%}{{ 'customer.order.fulfilled' | t: date: ful_date }}{% if line.fulfillment.tracking_url %} · <a href="{{ line.fulfillment.tracking_url }}">{{ 'customer.order.track' | t }}</a>{% endif %}</small>{%- endif -%}
               </th>
               <td>{{ line.final_price | money }}</td>

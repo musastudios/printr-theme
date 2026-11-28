@@ -89,6 +89,18 @@ Shopify's dynamic checkout (`payment_button`) skips multipart file upload and li
 - **Templates:** the selected size's template link (labelled with size + orientation) appears in the checklist row of size/fit/DPI warnings and in the notes panel.
 - Files still travel through the native file input (Shopify CDN) until the original-file intake (R2) lands.
 
+## Original-file intake (step 2, Cloudflare R2)
+
+Theme settings → Artwork uploads → **Artwork intake URL** (+ Turnstile site key). Empty = previous behaviour.
+
+- On file pick the uploader hashes the file (SHA-256), gets a Turnstile-backed session, and uploads the untouched bytes in 8 MiB parts with progress ("Sending 42%"). The preview/preflight runs in parallel on the local copy.
+- The native file input loses its `name`, so **nothing is posted to Shopify**. The cart line gets `Artwork Front|Back` = `name · size · Ref XXXXXXXX`, `Artwork Front|Back preview` (small JPEG, shown as a thumbnail in cart/order pages) and hidden `_artwork_ids`; `_preflight` also carries id + sha256.
+- Add to cart waits until the originals are in ("Uploading your original file… 63%").
+- Fallback: if the intake is unreachable (network / 5xx / Turnstile), the native input gets its name back and the file goes to Shopify as before (≤ 20 MB; above that the customer sees an error and can retry or choose "send later"). Content that fails the magic-byte check is an error, never a fallback.
+- Limit is 25 MB per file with the intake (20 MB without).
+- `/pages/upload-artwork` (section `artwork-dropoff`): with the intake set it becomes a WeTransfer-style page: find the order (signed link `?order=&token=`, confirmation-email link `?order=&key=`, or order # + email; Turnstile each time), pick the item, add files and mark front/back/other, accept the terms, Send files. Files land under `orders/<order#>/` named `<order#>_<side>_<product>-<size>.<ext>`.
+- Worker source, R2 layout, retention and the go-live runbook live in the `printr-artwork-intake` project.
+
 ## Safe zone = 0.125" (confirmed)
 The safe margin is **0.125" inside the cut line** for every product with a bleed (the uploader never goes below it, even if a `print_spec.safe_in` or a template says less). Bleed stays per spec (business cards 0.0625" per side). The crop/fit check and the dashed safe guide use `bleed + 0.125` from the document edge.
 Template files (supplier zips on Shopify Files and the redrawn `templates-printr` set) still draw the safe line at 0.0625": they must be regenerated with safe 0.125 and re-uploaded (a store change, not part of this PR).

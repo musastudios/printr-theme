@@ -299,3 +299,6 @@
 .au__canvas-wrap.is-3d { perspective: 1200px; }
 .au__canvas-wrap.is-3d .au__canvas { transform: rotateY(-18deg) rotateX(8deg); box-shadow: 18px 22px 30px rgba(0,0,0,.25); transition: transform .3s; }
 @media (prefers-reduced-motion: reduce) { .au__canvas-wrap.is-3d .au__canvas { transform: none; } }
+
+.au__ts:empty { display: none; }
+.au__ts { display: flex; justify-content: center; margin-top: 8px; }
