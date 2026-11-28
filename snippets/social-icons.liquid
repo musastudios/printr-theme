@@ -1,0 +1,46 @@
+{% doc %}
+  Polished PRINTR social icon row. Icons live in snippets/icon-social-*.liquid so the glyphs can be swapped without touching this layout.
+  @param {string} [class] - extra class on the list (e.g. footer__social)
+  @param {string} [surface] - "light" or "dark". Light adds a dark disc behind the yellow TikTok; dark renders a cream X. If blank, follow a .color-scheme-5 ancestor.
+  @example
+  {% render 'social-icons', class: 'footer__social', surface: 'dark' %}
+{% enddoc %}
+{%- liquid
+  assign social_has = false
+  if settings.social_instagram_link != blank or settings.social_facebook_link != blank or settings.social_tiktok_link != blank or settings.social_x_link != blank
+    assign social_has = true
+  endif
+-%}
+{%- if social_has -%}
+  {{ 'social-icons.css' | asset_url | stylesheet_tag }}
+  <ul class="social-icons{% if class %} {{ class }}{% endif %}{% if surface == 'dark' %} social-icons--on-dark{% elsif surface == 'light' %} social-icons--on-light{% endif %}" role="list">
+    {%- if settings.social_instagram_link != blank -%}
+      <li>
+        <a class="social-icons__link social-icons__link--instagram" href="{{ settings.social_instagram_link }}" target="_blank" rel="noopener noreferrer" aria-label="{{ 'general.social.instagram' | t }}">
+          {% render 'icon-social-instagram' %}
+        </a>
+      </li>
+    {%- endif -%}
+    {%- if settings.social_facebook_link != blank -%}
+      <li>
+        <a class="social-icons__link social-icons__link--facebook" href="{{ settings.social_facebook_link }}" target="_blank" rel="noopener noreferrer" aria-label="{{ 'general.social.facebook' | t }}">
+          {% render 'icon-social-facebook' %}
+        </a>
+      </li>
+    {%- endif -%}
+    {%- if settings.social_tiktok_link != blank -%}
+      <li>
+        <a class="social-icons__link social-icons__link--tiktok" href="{{ settings.social_tiktok_link }}" target="_blank" rel="noopener noreferrer" aria-label="{{ 'general.social.tiktok' | t }}">
+          {% render 'icon-social-tiktok' %}
+        </a>
+      </li>
+    {%- endif -%}
+    {%- if settings.social_x_link != blank -%}
+      <li>
+        <a class="social-icons__link social-icons__link--x" href="{{ settings.social_x_link }}" target="_blank" rel="noopener noreferrer" aria-label="{{ 'general.social.x' | t }}">
+          {% render 'icon-social-x' %}
+        </a>
+      </li>
+    {%- endif -%}
+  </ul>
+{%- endif -%}

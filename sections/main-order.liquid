@@ -41,6 +41,7 @@
       {{ order.shipping_address | format_address }}
     </aside>
   </div>
+  {% render 'social-follow', surface: 'light' %}
 </div>
 {% schema %}
 { "name": "Order", "settings": [] }
