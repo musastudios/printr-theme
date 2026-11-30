@@ -1,15 +1,16 @@
 <drawer-panel id="CartDrawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="CartDrawerTitle">
   <div class="drawer__overlay" data-drawer-close></div>
+  <div class="visually-hidden" role="status" aria-live="polite" aria-atomic="true" data-cart-live></div>
   <div class="drawer__panel">
     <div class="drawer__header">
       {%- capture drawer_count -%}{% render 'cart-count' %}{%- endcapture -%}
-      <h2 id="CartDrawerTitle" class="h3">{{ 'sections.cart.title' | t }} ({{ drawer_count | strip }})</h2>
+      <h2 id="CartDrawerTitle" class="h3" tabindex="-1" data-focus-fallback>{{ 'sections.cart.title' | t }} ({{ drawer_count | strip }})</h2>
       <button type="button" class="icon-button" data-drawer-close>{% render 'icon', name: 'close' %}<span class="visually-hidden">{{ 'general.close' | t }}</span></button>
     </div>
     <cart-items class="cart-drawer__body">
       {%- if cart.item_count > 0 -%}
-        <div class="cart-drawer__lines">{% render 'cart-lines' %}</div>
-        <div class="cart-drawer__footer">{% render 'cart-summary', show_view_cart: true %}</div>
+        <div class="cart-drawer__lines" data-keep-scroll="lines">{% render 'cart-lines' %}</div>
+        <div class="cart-drawer__footer">{% render 'cart-summary', show_view_cart: true, show_discount_form: settings.cart_drawer_discount, uid: 'drawer' %}</div>
       {%- else -%}
         <div class="cart-empty">
           <p>{{ 'sections.cart.empty' | t }}</p>

@@ -60,15 +60,53 @@ customElements.define('quantity-input', QuantityInput);
 
 /* Cart: drawer + page share <cart-items> */
 const CART_SECTIONS = ['cart-drawer'];
+/** Where focus was, as a selector that still matches after a re-render (line keys and data-focus-id are stable). */
+const focusKeyOf = (el) => {
+  if (!el || el === document.body) return null;
+  if (el.dataset && el.dataset.focusId) return { attr: 'focusId', value: el.dataset.focusId };
+  if (el.id) return { attr: 'id', value: el.id };
+  return null;
+};
+const findFocusTarget = (scope, key) => {
+  if (!key) return null;
+  if (key.attr === 'id') return scope.querySelector(`#${CSS.escape(key.value)}`);
+  return [...scope.querySelectorAll('[data-focus-id]')].find((el) => el.dataset.focusId === key.value) || null;
+};
+/* Re-render cart sections in place. An open drawer keeps its <drawer-panel> element (open state, trigger, live region):
+   only the panel contents are swapped, then scroll and focus are put back, so the drawer never closes on a cart update. */
 const renderCartSections = (sections) => {
   if (!sections) return;
+  const active = document.activeElement;
+  const focusKey = focusKeyOf(active);
+  const scope = active && active.closest ? active.closest('[id^="shopify-section-"]') : null;
   Object.entries(sections).forEach(([id, html]) => {
     if (!html) return;
     const doc = parse(html);
     const fresh = doc.querySelector(`#shopify-section-${id}`) || doc.body.firstElementChild;
     const current = document.getElementById(`shopify-section-${id}`);
-    if (fresh && current) current.innerHTML = fresh.innerHTML;
+    if (!fresh || !current) return;
+    const curPanel = current.querySelector('drawer-panel > .drawer__panel');
+    const newPanel = fresh.querySelector('drawer-panel > .drawer__panel');
+    if (curPanel && newPanel) {
+      const scrolls = [[curPanel, null, curPanel.scrollTop], ...[...curPanel.querySelectorAll('[data-keep-scroll]')].map((el) => [null, el.dataset.keepScroll, el.scrollTop])];
+      curPanel.innerHTML = newPanel.innerHTML;
+      scrolls.forEach(([el, key, top]) => { const t = el || curPanel.querySelector(`[data-keep-scroll="${key}"]`); if (t) t.scrollTop = top; });
+    } else {
+      current.innerHTML = fresh.innerHTML;
+    }
   });
+  if (active && !document.contains(active) && scope && document.contains(scope)) {
+    const next = findFocusTarget(scope, focusKey) || scope.querySelector('[data-focus-fallback]');
+    next?.focus({ preventScroll: true });
+  }
+};
+/** Announce a cart message to screen readers (drawer live region, else a shared page one). */
+const announceCart = (msg) => {
+  if (!msg) return;
+  let live = document.querySelector('drawer-panel[open] [data-cart-live]') || document.getElementById('CartLive');
+  if (!live) { live = document.createElement('div'); live.id = 'CartLive'; live.className = 'visually-hidden'; live.setAttribute('role', 'status'); live.setAttribute('aria-live', 'polite'); live.setAttribute('aria-atomic', 'true'); document.body.append(live); }
+  live.textContent = '';
+  setTimeout(() => { live.textContent = msg; }, 60);
 };
 const refreshCount = async () => {
   try {
@@ -84,6 +122,7 @@ const sectionIdsOnPage = () => {
 };
 class CartItems extends HTMLElement {
   connectedCallback() {
+    this.sectionId = this.closest('[id^="shopify-section-"]')?.id || '';
     this.addEventListener('change', (e) => {
       if (e.target.matches('[data-line-qty]')) this.update(e.target.dataset.line, e.target.value);
       if (e.target.matches('[name="note"]')) fetch(`${window.routes.cart_url}/update.js`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note: e.target.value }) });
@@ -91,6 +130,15 @@ class CartItems extends HTMLElement {
     this.addEventListener('click', (e) => {
       const r = e.target.closest('[data-line-remove]');
       if (r) { e.preventDefault(); this.update(r.dataset.lineRemove, 0); }
+      const d = e.target.closest('[data-discount-remove]');
+      if (d) { e.preventDefault(); this.removeDiscount(d.dataset.discountRemove); }
+    });
+    this.addEventListener('submit', (e) => {
+      if (!e.target.matches('[data-discount-form]')) return;
+      e.preventDefault(); this.applyDiscount(e.target);
+    });
+    this.addEventListener('input', (e) => {
+      if (e.target.matches('[data-discount-input]')) this.discountError(null);
     });
   }
   async update(line, quantity) {
@@ -104,6 +152,77 @@ class CartItems extends HTMLElement {
       renderCartSections(data.sections); refreshCount();
       await removeOrphanFees(data);
     } catch (err) { console.error(err); } finally { this.removeAttribute('aria-busy'); }
+  }
+  /* Discount codes: Ajax Cart API, POST /cart/update.js { discount: 'CODE1,CODE2' } ('' removes all).
+     https://shopify.dev/docs/api/ajax/reference/cart#update-discounts-in-the-cart */
+  msg(name, code) {
+    const box = this.live().querySelector('[data-cart-discount]') || document.querySelector('[data-cart-discount]');
+    return ((box && box.dataset[name]) || '').replace('__CODE__', code || '');
+  }
+  async appliedCodes() {
+    const cart = await (await fetchSections(`${window.routes.cart_url}.js`, { headers: { Accept: 'application/json' } })).json();
+    return (cart.discount_codes || []).filter((d) => d.applicable).map((d) => d.code);
+  }
+  async setCodes(codes) {
+    const res = await fetchSections(`${window.routes.cart_url}/update.js`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ discount: codes.join(','), sections: sectionIdsOnPage() })
+    });
+    return res.json();
+  }
+  discountError(text) {
+    this.querySelectorAll('[data-discount-error]').forEach((el) => { el.textContent = text || ''; el.hidden = !text; });
+    this.querySelectorAll('[data-discount-input]').forEach((el) => { if (text) el.setAttribute('aria-invalid', 'true'); else el.removeAttribute('aria-invalid'); });
+  }
+  /** After a re-render this element is replaced: run follow-ups on the live one. */
+  live() { return (this.isConnected ? this : this.sectionId && document.querySelector(`#${CSS.escape(this.sectionId)} cart-items`)) || this; }
+  async applyDiscount(form) {
+    const input = form.querySelector('[data-discount-input]');
+    const btn = form.querySelector('[data-discount-apply]');
+    const code = (input.value || '').trim();
+    if (!code) { this.discountError(this.msg('msgEmpty')); input.focus(); announceCart(this.msg('msgEmpty')); return; }
+    if (btn.getAttribute('aria-busy') === 'true') return;
+    btn.setAttribute('aria-busy', 'true'); btn.disabled = true; input.setAttribute('aria-busy', 'true');
+    let error = null; let ok = false;
+    try {
+      const current = await this.appliedCodes();
+      if (current.some((c) => c.toLowerCase() === code.toLowerCase())) {
+        error = this.msg('msgDuplicate', code.toUpperCase());
+      } else {
+        let data = await this.setCodes([...current, code]);
+        const hit = (data.discount_codes || []).find((d) => d.code.toLowerCase() === code.toLowerCase());
+        if (!hit || !hit.applicable) {
+          error = this.msg('msgInvalid', code.toUpperCase());
+          data = await this.setCodes(current); // drop the code that did not apply, keep the others
+        } else ok = true;
+        renderCartSections(data.sections); refreshCount();
+      }
+    } catch (err) { console.error(err); error = this.msg('msgError'); }
+    const el = this.live();
+    const liveInput = el.querySelector('[data-discount-input]');
+    const liveBtn = el.querySelector('[data-discount-apply]');
+    if (liveBtn) { liveBtn.removeAttribute('aria-busy'); liveBtn.disabled = false; }
+    liveInput?.removeAttribute('aria-busy');
+    if (error) {
+      el.discountError?.(error);
+      if (liveInput) { liveInput.value = code; liveInput.focus(); liveInput.select(); }
+      announceCart(error);
+    } else if (ok) {
+      el.discountError?.(null);
+      if (liveInput) { liveInput.value = ''; liveInput.focus({ preventScroll: true }); }
+      announceCart(this.msg('msgApplied', code.toUpperCase()));
+    }
+  }
+  async removeDiscount(code) {
+    this.setAttribute('aria-busy', 'true');
+    try {
+      const current = await this.appliedCodes();
+      const data = await this.setCodes(current.filter((c) => c.toLowerCase() !== String(code).toLowerCase()));
+      renderCartSections(data.sections); refreshCount();
+      const el = this.live();
+      (el.querySelector('[data-discount-input]') || el.closest('drawer-panel')?.querySelector('[data-focus-fallback]'))?.focus({ preventScroll: true });
+      announceCart(this.msg('msgRemoved', code));
+    } catch (err) { console.error(err); announceCart(this.msg('msgError')); } finally { this.removeAttribute('aria-busy'); }
   }
 }
 customElements.define('cart-items', CartItems);
@@ -178,6 +297,16 @@ async function removeOrphanFees(cart) {
   return feeCheck;
 }
 if (document.querySelector('cart-items') || document.getElementById('CartDrawer')) removeOrphanFees();
+/* Other scripts can refresh the cart UI in place after their own /cart/*.js calls:
+   document.dispatchEvent(new CustomEvent('cart:refresh', { detail: { open: true } })) */
+document.addEventListener('cart:refresh', async (e) => {
+  try {
+    const ids = sectionIdsOnPage();
+    const res = await fetchSections(`${window.routes.root.replace(/\/$/, '')}/?sections=${ids.join(',')}`, { headers: { Accept: 'application/json' } });
+    renderCartSections(await res.json()); refreshCount();
+    if (e.detail && e.detail.open) document.getElementById('CartDrawer')?.open?.();
+  } catch (err) { console.error(err); }
+});
 
 /* Product form: AJAX add to cart, opens drawer */
 class ProductForm extends HTMLElement {

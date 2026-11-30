@@ -281,7 +281,25 @@
         "none": "No shipping rates for this address.",
         "free": "Free"
       },
-      "taxes_included": "Taxes included. Shipping calculated at checkout."
+      "taxes_included": "Taxes included. Shipping calculated at checkout.",
+      "discount": {
+        "label": "Discount code",
+        "placeholder": "Enter code",
+        "apply": "Apply",
+        "applied_label": "Applied discounts",
+        "code_applied": "Code applied",
+        "automatic": "Automatic discount",
+        "savings": "You save",
+        "remove": "Remove discount code {{ code }}",
+        "disclaimer": "Products only; excludes shipping & taxes.",
+        "before": "Products",
+        "total": "Discount",
+        "error_empty": "Enter a discount code.",
+        "error_invalid": "{{ code }} isn't valid or doesn't apply to the items in your cart.",
+        "error_duplicate": "{{ code }} is already applied.",
+        "applied_message": "Discount code {{ code }} applied. Products only; excludes shipping & taxes.",
+        "removed_message": "Discount code {{ code }} removed."
+      }
     },
     "search": {
       "title": "Search results",
