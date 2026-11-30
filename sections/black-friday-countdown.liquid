@@ -18,6 +18,13 @@
   assign style = section.settings.style_variant | default: 'black-yellow'
   assign image_alt = heading | default: 'Black Friday: 30% off the entire store'
   assign logo_uid = 'bf-v3-' | append: section.id
+  assign placement = section.settings.overlay_placement | default: 'below-center'
+  assign t_panel = section.settings.timer_panel_color | default: '#FFFFFF'
+  assign t_panel_opacity = section.settings.timer_panel_opacity | default: 90
+  assign t_label = section.settings.timer_label_color | default: '#070709'
+  assign t_tile = section.settings.timer_tile_color | default: '#070709'
+  assign t_digit = section.settings.timer_digit_color | default: '#FFFFFF'
+  assign t_accent = section.settings.timer_accent_color | default: '#27D6FF'
   if expired_behavior == 'hide'
     assign expired_behavior = 'hide-section'
   endif
@@ -50,7 +57,10 @@
 
 {%- if enabled -%}
   {%- if layout_mode == 'banner' -%}
-    <div class="bf-banner">
+    <div
+      class="bf-banner bf-banner--{{ placement }}"
+      style="--bf-t-panel: {{ t_panel }}; --bf-t-panel-opacity: {{ t_panel_opacity }}%; --bf-t-label: {{ t_label }}; --bf-t-tile: {{ t_tile }}; --bf-t-digit: {{ t_digit }}; --bf-t-accent: {{ t_accent }};"
+    >
       <picture class="bf-banner__picture">
         <source
           media="(min-width: 750px)"
@@ -85,7 +95,18 @@
         </div>
       {%- endif -%}
 
-      {%- if show_cta and cta_label != blank and cta_url != blank -%}
+      {%- liquid
+        assign cta_visible = false
+        if show_cta and cta_label != blank and cta_url != blank
+          assign cta_visible = true
+        endif
+      -%}
+      {%- if cta_visible == false and cta_url != blank -%}
+        <a class="bf-banner__hit" href="{{ cta_url }}"><span class="visually-hidden">{{ cta_label | default: image_alt | escape }}</span></a>
+      {%- endif -%}
+
+      <div class="bf-banner__actions">
+      {%- if cta_visible -%}
         <div class="bf-banner__cta-slot">
           <a class="bf-banner__cta" href="{{ cta_url }}">
             <span class="bf-banner__cta-label">{{ cta_label | escape }}</span>
@@ -94,8 +115,6 @@
             </span>
           </a>
         </div>
-      {%- elsif cta_url != blank -%}
-        <a class="bf-banner__hit" href="{{ cta_url }}"><span class="visually-hidden">{{ cta_label | default: image_alt | escape }}</span></a>
       {%- endif -%}
 
       {%- if show_overlay -%}
@@ -113,6 +132,7 @@
           </p>
         </bf-countdown>
       {%- endif -%}
+      </div>
     </div>
   {%- else -%}
     <div class="bf-countdown bf-countdown--{{ style }}">
@@ -552,12 +572,14 @@
     height: 100%;
     display: flex;
     align-items: center;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.035));
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 8px 16px rgba(0, 0, 0, 0.32), 0 0 0 1px rgba(39, 214, 255, 0.12);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    color: #FBF4E4;
+    /* Solid, high-contrast panel (colors are section settings). Fallback hex keeps it opaque where color-mix is unsupported. */
+    background: var(--bf-t-panel, #FFFFFF);
+    background: color-mix(in srgb, var(--bf-t-panel, #FFFFFF) var(--bf-t-panel-opacity, 90%), transparent);
+    border: 1px solid rgba(7, 7, 9, 0.10);
+    box-shadow: 0 10px 28px rgba(7, 7, 9, 0.18), 0 1px 0 rgba(7, 7, 9, 0.06);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--bf-t-label, #070709);
     overflow: hidden;
   }
   .bf-overlay__fallback,
@@ -619,14 +641,14 @@
     font-weight: 700;
     letter-spacing: 0.16em;
     text-transform: uppercase;
-    color: #FFF915;
+    color: var(--bf-t-label, #070709);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
   .bf-overlay__dot {
     border-radius: 50%;
-    background: #27D6FF;
+    background: var(--bf-t-accent, #27D6FF);
     box-shadow: 0 0 0 0 rgba(39, 214, 255, 0.7);
     animation: bf-overlay-pulse 1.6s ease-out infinite;
     flex: 0 0 auto;
@@ -643,18 +665,17 @@
     justify-content: center;
     flex: 0 0 auto;
     box-sizing: border-box;
-    background: rgba(0, 0, 0, 0.5);
-    border: 1px solid rgba(255, 249, 21, 0.22);
+    background: var(--bf-t-tile, #070709);
+    border: 0;
   }
   .bf-overlay__cell--live {
-    border-color: #27D6FF;
-    box-shadow: 0 0 12px rgba(39, 214, 255, 0.4), inset 0 0 8px rgba(39, 214, 255, 0.08);
+    box-shadow: 0 0 0 2px var(--bf-t-accent, #27D6FF);
   }
   .bf-overlay__num {
     font-family: "Geist Mono", ui-monospace, "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
     font-weight: 700;
     font-style: normal;
-    color: #FBF4E4;
+    color: var(--bf-t-digit, #FFFFFF);
     letter-spacing: 0.02em;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -666,18 +687,133 @@
   .bf-overlay__unit {
     font-weight: 600;
     letter-spacing: 0.14em;
-    color: rgba(251, 244, 228, 0.55);
+    color: var(--bf-t-digit, #FFFFFF);
+    opacity: 0.82;
     text-transform: uppercase;
     line-height: 1;
   }
   .bf-overlay__colon {
     font-family: "Geist Mono", ui-monospace, "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas, monospace;
     font-weight: 700;
-    color: #FFF915;
-    text-shadow: 0 0 10px rgba(255, 249, 21, 0.55);
+    color: var(--bf-t-label, #070709);
     line-height: 1;
     transform: translateY(-0.15em);
     flex: 0 0 auto;
+  }
+
+  /* —— Placement: below-center (default). CTA + timer sit centered under the art copy,
+     above the fold on 1440x900 desktop and 390x844 / 360x740 mobile. Fluid clamp() sizing. —— */
+  .bf-banner__actions { display: contents; }
+  /* The panel rules set display:flex, which would otherwise override the [hidden] attribute JS toggles. */
+  .bf-overlay[hidden],
+  .bf-overlay__fallback[hidden],
+  .bf-overlay__expired[hidden] { display: none !important; }
+  .bf-banner--below-center .bf-banner__actions {
+    position: absolute;
+    z-index: 3;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1.2;
+    pointer-events: none;
+  }
+  .bf-banner--below-center .bf-banner__actions > * { pointer-events: auto; }
+  .bf-banner--below-center .bf-banner__cta-slot,
+  .bf-banner--below-center .bf-banner__timer {
+    position: static;
+    left: auto;
+    top: auto;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    flex: 0 0 auto;
+  }
+  .bf-banner--below-center .bf-banner__cta-slot { justify-content: center; }
+  .bf-banner--below-center .bf-overlay,
+  .bf-banner--below-center .bf-overlay__fallback,
+  .bf-banner--below-center .bf-overlay__expired {
+    width: auto;
+    height: auto;
+  }
+  .bf-banner--below-center .bf-overlay__cells { flex: 0 0 auto; justify-content: center; }
+  .bf-banner--below-center .bf-overlay__kicker { justify-content: center; }
+
+  /* Desktop / tablet: one centered row. Art copy ends at 63.6% of the 1920x1086 canvas. */
+  @media (min-width: 750px) {
+    .bf-banner--below-center .bf-banner__actions {
+      top: 66.5%;
+      flex-direction: row;
+      gap: clamp(12px, 1.4cqw, 28px);
+    }
+    .bf-banner--below-center .bf-banner__cta {
+      width: auto;
+      height: clamp(52px, 5.3cqw, 100px);
+      padding: 0 clamp(20px, 2cqw, 40px);
+      font-size: clamp(14px, 1.1cqw, 20px);
+    }
+    .bf-banner--below-center .bf-overlay {
+      flex-direction: row;
+      gap: clamp(10px, 1.1cqw, 22px);
+      padding: clamp(6px, 0.7cqw, 14px) clamp(12px, 1cqw, 20px);
+      border-radius: clamp(10px, 0.9cqw, 18px);
+    }
+    .bf-banner--below-center .bf-overlay__fallback,
+    .bf-banner--below-center .bf-overlay__expired {
+      padding: clamp(10px, 1cqw, 18px) clamp(14px, 1.4cqw, 24px);
+      border-radius: clamp(10px, 0.9cqw, 18px);
+      font-size: clamp(13px, 1cqw, 18px);
+    }
+    .bf-banner--below-center .bf-overlay__kicker { font-size: clamp(11px, 0.9cqw, 16px); }
+    .bf-banner--below-center .bf-overlay__cells { gap: clamp(4px, 0.45cqw, 10px); }
+    .bf-banner--below-center .bf-overlay__cell {
+      width: clamp(48px, 4.6cqw, 88px);
+      height: clamp(40px, 3.9cqw, 74px);
+      border-radius: clamp(6px, 0.55cqw, 12px);
+    }
+    .bf-banner--below-center .bf-overlay__num { font-size: clamp(20px, 2.1cqw, 40px); }
+    .bf-banner--below-center .bf-overlay__unit { font-size: clamp(10px, 0.7cqw, 13px); margin-top: 0.25em; }
+    .bf-banner--below-center .bf-overlay__colon { font-size: clamp(16px, 1.6cqw, 30px); padding: 0 0.05em; }
+    .bf-banner--below-center .bf-overlay__dot { width: clamp(6px, 0.45cqw, 9px); height: clamp(6px, 0.45cqw, 9px); }
+  }
+
+  /* Mobile: stacked CTA then timer. Art copy ends at 57.7% of the 1080x1350 canvas. */
+  @media (max-width: 749px) {
+    .bf-banner--below-center .bf-banner__actions {
+      top: 61.5%;
+      flex-direction: column;
+      gap: clamp(10px, 3cqw, 18px);
+    }
+    .bf-banner--below-center .bf-banner__cta {
+      width: min(76cqw, 340px);
+      height: clamp(44px, 11.5cqw, 56px);
+      padding: 0 1em;
+      font-size: clamp(14px, 3.9cqw, 18px);
+    }
+    .bf-banner--below-center .bf-overlay {
+      flex-direction: column;
+      gap: clamp(6px, 1.8cqw, 10px);
+      padding: clamp(8px, 2.4cqw, 14px) clamp(10px, 3cqw, 16px);
+      border-radius: clamp(12px, 3.4cqw, 18px);
+    }
+    .bf-banner--below-center .bf-overlay__fallback,
+    .bf-banner--below-center .bf-overlay__expired {
+      padding: clamp(10px, 3cqw, 16px) clamp(14px, 4cqw, 20px);
+      border-radius: clamp(12px, 3.4cqw, 18px);
+      font-size: clamp(13px, 3.6cqw, 16px);
+    }
+    .bf-banner--below-center .bf-overlay__kicker { font-size: clamp(11px, 3.1cqw, 14px); }
+    .bf-banner--below-center .bf-overlay__cells { gap: clamp(4px, 1.3cqw, 8px); }
+    .bf-banner--below-center .bf-overlay__cell {
+      width: clamp(56px, 16.5cqw, 84px);
+      height: clamp(48px, 13.5cqw, 68px);
+      border-radius: clamp(8px, 2.2cqw, 12px);
+    }
+    .bf-banner--below-center .bf-overlay__num { font-size: clamp(24px, 7.4cqw, 36px); }
+    .bf-banner--below-center .bf-overlay__unit { font-size: clamp(10px, 2.6cqw, 12px); margin-top: 0.25em; }
+    .bf-banner--below-center .bf-overlay__colon { font-size: clamp(18px, 5cqw, 26px); padding: 0 0.05em; }
+    .bf-banner--below-center .bf-overlay__dot { width: clamp(6px, 1.8cqw, 9px); height: clamp(6px, 1.8cqw, 9px); }
   }
 
   @keyframes bf-tick {
@@ -852,6 +988,63 @@
       "type": "url",
       "id": "cta_url",
       "label": "Button / banner link"
+    },
+    {
+      "type": "header",
+      "content": "Banner timer and button"
+    },
+    {
+      "type": "select",
+      "id": "overlay_placement",
+      "label": "Button and timer placement",
+      "options": [
+        { "value": "below-center", "label": "Centered below the banner copy (responsive)" },
+        { "value": "slots", "label": "Fixed art slots (original Black Friday art)" }
+      ],
+      "default": "below-center",
+      "info": "Centered keeps the timer large and above the fold on phones. Leave room under the copy in new art: below 64% of the height on desktop, below 60% on mobile."
+    },
+    {
+      "type": "color",
+      "id": "timer_panel_color",
+      "label": "Timer panel",
+      "default": "#FFFFFF"
+    },
+    {
+      "type": "range",
+      "id": "timer_panel_opacity",
+      "label": "Timer panel opacity",
+      "min": 60,
+      "max": 100,
+      "step": 5,
+      "unit": "%",
+      "default": 90
+    },
+    {
+      "type": "color",
+      "id": "timer_label_color",
+      "label": "Timer label and separators",
+      "default": "#070709",
+      "info": "Keep at least 4.5:1 contrast with the panel."
+    },
+    {
+      "type": "color",
+      "id": "timer_tile_color",
+      "label": "Timer tiles",
+      "default": "#070709"
+    },
+    {
+      "type": "color",
+      "id": "timer_digit_color",
+      "label": "Timer digits",
+      "default": "#FFFFFF",
+      "info": "Keep at least 4.5:1 contrast with the tiles."
+    },
+    {
+      "type": "color",
+      "id": "timer_accent_color",
+      "label": "Live dot and seconds outline",
+      "default": "#27D6FF"
     },
     {
       "type": "header",
