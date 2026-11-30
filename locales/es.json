@@ -281,7 +281,25 @@
         "none": "No hay tarifas de envío para esta dirección.",
         "free": "Gratis"
       },
-      "taxes_included": "Impuestos incluidos. El envío se calcula al pagar."
+      "taxes_included": "Impuestos incluidos. El envío se calcula al pagar.",
+      "discount": {
+        "label": "Código de descuento",
+        "placeholder": "Escribe tu código",
+        "apply": "Aplicar",
+        "applied_label": "Descuentos aplicados",
+        "code_applied": "Código aplicado",
+        "automatic": "Descuento automático",
+        "savings": "Ahorras",
+        "remove": "Quitar el código de descuento {{ code }}",
+        "disclaimer": "Solo productos; no incluye envío ni impuestos.",
+        "before": "Productos",
+        "total": "Descuento",
+        "error_empty": "Escribe un código de descuento.",
+        "error_invalid": "{{ code }} no es válido o no aplica a los artículos de tu carrito.",
+        "error_duplicate": "{{ code }} ya está aplicado.",
+        "applied_message": "Código de descuento {{ code }} aplicado. Solo productos; no incluye envío ni impuestos.",
+        "removed_message": "Código de descuento {{ code }} eliminado."
+      }
     },
     "search": {
       "title": "Resultados de búsqueda",

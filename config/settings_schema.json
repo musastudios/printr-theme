@@ -316,6 +316,13 @@
       },
       {
         "type": "checkbox",
+        "id": "cart_drawer_discount",
+        "label": "Show discount code field in cart drawer",
+        "info": "Customers can apply or remove a discount code without leaving the drawer. Applied codes and automatic discounts always show in the cart.",
+        "default": true
+      },
+      {
+        "type": "checkbox",
         "id": "cart_show_accelerated",
         "label": "Show accelerated checkout buttons",
         "default": true

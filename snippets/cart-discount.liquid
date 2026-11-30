@@ -1,0 +1,130 @@
+{% doc %}
+  Discount code field and applied discounts (codes and automatic) for the cart drawer and cart page.
+  Codes are applied with the Ajax Cart API (POST /cart/update.js { discount }) by <cart-items> in theme.js;
+  without JavaScript the form posts to /cart/update.
+  @param {boolean} [show_form] - Show the discount code field
+  @param {string} [uid] - Unique suffix for element ids
+  @example
+  {% render 'cart-discount', show_form: true, uid: 'drawer' %}
+{% enddoc %}
+{%- liquid
+  assign uid = uid | default: 'cart'
+  assign has_discounts = false
+  if cart.discount_applications.size > 0
+    assign has_discounts = true
+  endif
+-%}
+{%- if show_form or has_discounts -%}
+  <div
+    class="cart-discount"
+    data-cart-discount
+    data-msg-empty="{{ 'sections.cart.discount.error_empty' | t }}"
+    data-msg-invalid="{{ 'sections.cart.discount.error_invalid' | t: code: '__CODE__' }}"
+    data-msg-duplicate="{{ 'sections.cart.discount.error_duplicate' | t: code: '__CODE__' }}"
+    data-msg-applied="{{ 'sections.cart.discount.applied_message' | t: code: '__CODE__' }}"
+    data-msg-removed="{{ 'sections.cart.discount.removed_message' | t: code: '__CODE__' }}"
+    data-msg-error="{{ 'general.error' | t }}"
+  >
+    {%- if has_discounts -%}
+      <ul class="coupon-list" role="list" aria-label="{{ 'sections.cart.discount.applied_label' | t }}">
+        {%- for discount in cart.discount_applications -%}
+          {%- assign is_code = false -%}
+          {%- if discount.type == 'discount_code' -%}{%- assign is_code = true -%}{%- endif -%}
+          <li class="coupon{% unless is_code %} coupon--auto{% endunless %}">
+            <span class="coupon__icon">{% render 'icon', name: 'tag' %}</span>
+            <span class="coupon__body">
+              <span class="coupon__code">{{ discount.title | escape }}</span>
+              <span class="coupon__kind">
+                {%- if is_code -%}{{ 'sections.cart.discount.code_applied' | t }}{%- else -%}{{ 'sections.cart.discount.automatic' | t }}{%- endif -%}
+              </span>
+            </span>
+            <span class="coupon__save">
+              <span class="visually-hidden">{{ 'sections.cart.discount.savings' | t }}</span>-{{ discount.total_allocated_amount | money }}
+            </span>
+            {%- if is_code -%}
+              <button
+                type="button"
+                class="coupon__remove"
+                data-discount-remove="{{ discount.title | escape }}"
+                data-focus-id="coupon-remove-{{ discount.title | handleize }}"
+                aria-label="{{ 'sections.cart.discount.remove' | t: code: discount.title }}"
+              >
+                {% render 'icon', name: 'close' %}
+              </button>
+            {%- endif -%}
+          </li>
+        {%- endfor -%}
+      </ul>
+      <p class="coupon-note" id="CartDiscountNote-{{ uid }}">{{ 'sections.cart.discount.disclaimer' | t }}</p>
+    {%- endif -%}
+    {%- if show_form -%}
+      <form class="cart-discount__form" action="{{ routes.cart_url }}/update" method="post" novalidate data-discount-form>
+        <label for="CartDiscount-{{ uid }}" class="cart-discount__label">{{ 'sections.cart.discount.label' | t }}</label>
+        <div class="cart-discount__row">
+          <input
+            id="CartDiscount-{{ uid }}"
+            type="text"
+            name="discount"
+            autocomplete="off"
+            autocapitalize="characters"
+            spellcheck="false"
+            enterkeyhint="done"
+            placeholder="{{ 'sections.cart.discount.placeholder' | t }}"
+            aria-describedby="CartDiscountError-{{ uid }}{% unless has_discounts %} CartDiscountHint-{{ uid }}{% endunless %}"
+            data-discount-input
+          >
+          <button type="submit" class="button button--secondary cart-discount__apply" data-discount-apply>
+            <span class="cart-discount__apply-text">{{ 'sections.cart.discount.apply' | t }}</span>
+            <span class="cart-discount__spinner" aria-hidden="true"></span>
+          </button>
+        </div>
+        <p class="cart-discount__error" id="CartDiscountError-{{ uid }}" data-discount-error hidden></p>
+        {%- unless has_discounts -%}
+          <p class="cart-discount__hint" id="CartDiscountHint-{{ uid }}">{{ 'sections.cart.discount.disclaimer' | t }}</p>
+        {%- endunless -%}
+      </form>
+    {%- endif -%}
+  </div>
+{%- endif -%}
+{% stylesheet %}
+  .cart-discount { display: grid; gap: 1rem; }
+  .coupon-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+  .coupon {
+    position: relative; display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 1rem;
+    padding: .9rem .9rem .9rem 1.2rem; border-radius: 1.2rem; border: 2px solid #000; background: #FFF915; color: #000;
+    box-shadow: 2px 2px 0 var(--c), 4px 4px 0 var(--m);
+    animation: coupon-in .35s cubic-bezier(.2,.8,.2,1);
+  }
+  .coupon::before {
+    content: ""; position: absolute; left: 4.6rem; top: .6rem; bottom: .6rem; border-left: 2px dashed rgba(0,0,0,.35);
+  }
+  .coupon--auto { background: #fff; }
+  .coupon__icon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; }
+  .coupon__icon .icon { width: 2rem; height: 2rem; }
+  .coupon__body { display: grid; min-width: 0; padding-left: .8rem; }
+  .coupon__code { font-weight: 800; letter-spacing: .08em; text-transform: uppercase; font-size: 1.4rem; overflow-wrap: anywhere; }
+  .coupon__kind { font-size: 1.2rem; }
+  .coupon__save { font-weight: 800; font-size: 1.5rem; white-space: nowrap; }
+  .coupon__remove {
+    display: grid; place-items: center; width: 3.2rem; height: 3.2rem; border-radius: 50%; border: 0; background: rgba(0,0,0,.08);
+    color: #000; cursor: pointer; transition: background .2s;
+  }
+  .coupon__remove:hover { background: rgba(0,0,0,.18); }
+  .coupon__remove .icon { width: 1.6rem; height: 1.6rem; }
+  .coupon-note, .cart-discount__hint { margin: 0; font-size: 1.2rem; color: rgba(var(--color-foreground), .75); }
+  .cart-discount__form { display: grid; gap: .6rem; }
+  .cart-discount__label { font-size: 1.3rem; }
+  .cart-discount__row { display: flex; gap: .8rem; }
+  .cart-discount__row input { flex: 1; min-width: 0; min-height: 4.4rem; padding: .8rem 1.2rem; text-transform: uppercase; letter-spacing: .06em; }
+  .cart-discount__row input::placeholder { text-transform: none; letter-spacing: 0; }
+  .cart-discount__row input[aria-invalid="true"] { border-color: #B3261E; border-width: 2px; }
+  .cart-discount__apply { min-height: 4.4rem; padding: 0 1.8rem; position: relative; }
+  .cart-discount__spinner { display: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: coupon-spin .7s linear infinite; }
+  .cart-discount__apply[aria-busy="true"] .cart-discount__spinner { display: block; position: absolute; }
+  .cart-discount__apply[aria-busy="true"] .cart-discount__apply-text { visibility: hidden; }
+  .cart-discount__error { margin: 0; font-size: 1.3rem; font-weight: 600; color: #B3261E; display: flex; gap: .6rem; align-items: flex-start; }
+  .cart-discount__error::before { content: "!"; flex: none; display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: #B3261E; color: #fff; font-size: 1.2rem; line-height: 1; margin-top: .1rem; }
+  .cart-discount__error[hidden] { display: none; }
+  @keyframes coupon-in { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+  @keyframes coupon-spin { to { transform: rotate(360deg); } }
+{% endstylesheet %}

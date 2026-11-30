@@ -48,14 +48,14 @@
             <p class="cart-line__meta">{{ 'products.product.quantity' | t }}: {{ item.quantity }}</p>
           {%- else -%}
           <quantity-input class="qty">
-            <button type="button" name="minus">−<span class="visually-hidden">{{ 'products.product.decrease' | t }}</span></button>
+            <button type="button" name="minus" data-focus-id="minus-{{ forloop.index }}">−<span class="visually-hidden">{{ 'products.product.decrease' | t }}</span></button>
             <label class="visually-hidden" for="Line-{{ item.key }}">{{ 'products.product.quantity' | t }}</label>
-            <input id="Line-{{ item.key }}" type="number" value="{{ item.quantity }}" min="0" data-line-qty data-line="{{ forloop.index }}">
-            <button type="button" name="plus">+<span class="visually-hidden">{{ 'products.product.increase' | t }}</span></button>
+            <input id="Line-{{ item.key }}" type="number" data-focus-id="qty-{{ forloop.index }}" value="{{ item.quantity }}" min="0" data-line-qty data-line="{{ forloop.index }}">
+            <button type="button" name="plus" data-focus-id="plus-{{ forloop.index }}">+<span class="visually-hidden">{{ 'products.product.increase' | t }}</span></button>
           </quantity-input>
           {%- endif -%}
           {%- unless is_rush -%}
-          <a href="{{ item.url_to_remove }}" class="link-button" data-line-remove="{{ forloop.index }}">{{ 'sections.cart.remove' | t: title: '' }}<span class="visually-hidden">{{ item.product.title | escape }}</span></a>
+          <a href="{{ item.url_to_remove }}" class="link-button" data-line-remove="{{ forloop.index }}" data-focus-id="remove-{{ forloop.index }}">{{ 'sections.cart.remove' | t: title: '' }}<span class="visually-hidden">{{ item.product.title | escape }}</span></a>
           {%- endunless -%}
         </div>
       </div>

@@ -1,6 +1,8 @@
 {% doc %}
   Free shipping goal, note, subtotal and checkout button.
   @param {boolean} [show_view_cart] - Show a link to the cart page
+  @param {boolean} [show_discount_form] - Show the discount code field
+  @param {string} [uid] - Unique suffix for element ids
   @example
   {% render 'cart-summary' %}
 {% enddoc %}
@@ -28,12 +30,12 @@
       <textarea id="CartNote" name="note" form="CartForm" rows="3">{{ cart.note }}</textarea>
     </details>
   {%- endif -%}
-  {%- if cart.cart_level_discount_applications.size > 0 -%}
-    <ul class="cart-discounts" role="list">
-      {%- for discount in cart.cart_level_discount_applications -%}
-        <li>{% render 'icon', name: 'sparkle' %}<span>{{ discount.title | escape }}</span><span>-{{ discount.total_allocated_amount | money }}</span></li>
-      {%- endfor -%}
-    </ul>
+  {% render 'cart-discount', show_form: show_discount_form, uid: uid %}
+  {%- if cart.total_discount > 0 -%}
+    <dl class="cart-summary__rows">
+      <div><dt>{{ 'sections.cart.discount.before' | t }}</dt><dd>{{ cart.original_total_price | money }}</dd></div>
+      <div class="cart-summary__savings"><dt>{% render 'icon', name: 'tag' %}{{ 'sections.cart.discount.total' | t }}</dt><dd>-{{ cart.total_discount | money }}</dd></div>
+    </dl>
   {%- endif -%}
   <p class="cart-summary__total"><span>{{ 'sections.cart.subtotal' | t }}</span><strong>{{ cart.total_price | money_with_currency }}</strong></p>
   <small>{%- if cart.taxes_included -%}{{ 'sections.cart.taxes_included' | t }}{%- else -%}{{ 'sections.cart.taxes' | t }}{%- endif -%}</small>
@@ -47,9 +49,12 @@
 </div>
 {% stylesheet %}
   .cart-summary { display: grid; gap: 1.2rem; }
-  .cart-discounts { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; font-size: 1.4rem; }
-  .cart-discounts li { display: grid; grid-template-columns: auto 1fr auto; gap: .6rem; align-items: center; }
-  .cart-discounts .icon { width: 1.6rem; color: var(--m); }
+  .cart-summary__rows { margin: 0; display: grid; gap: .4rem; font-size: 1.4rem; }
+  .cart-summary__rows > div { display: flex; justify-content: space-between; gap: 1rem; }
+  .cart-summary__rows dt, .cart-summary__rows dd { margin: 0; }
+  .cart-summary__rows dt { display: inline-flex; align-items: center; gap: .6rem; }
+  .cart-summary__savings { font-weight: 700; color: #0B7A3B; }
+  .cart-summary__savings .icon { width: 1.6rem; height: 1.6rem; }
   .ship-goal p { margin: 0 0 .6rem; font-size: 1.4rem; font-weight: 600; }
   .ship-goal__bar { height: .8rem; border-radius: 99px; background: rgba(var(--color-foreground), .1); overflow: hidden; }
   .ship-goal__bar span { display: block; height: 100%; background: linear-gradient(90deg, var(--c), var(--m), var(--y)); }

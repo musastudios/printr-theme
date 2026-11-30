@@ -1,6 +1,6 @@
 {% doc %}
   Inline SVG icon.
-  @param {string} name - Icon name: search, cart, account, menu, close, arrow-left, arrow-right, chevron-down, facebook, instagram, tiktok, plus, minus, check, truck, print, clock, chat, heart, compare, grid, list, pin, store, eye, arrow-up, mail, lock, sparkle, globe
+  @param {string} name - Icon name: search, cart, account, menu, close, arrow-left, arrow-right, chevron-down, facebook, instagram, tiktok, plus, minus, check, truck, print, clock, chat, heart, compare, grid, list, pin, store, eye, arrow-up, mail, lock, tag, sparkle, globe
   @example
   {% render 'icon', name: 'cart' %}
 {% enddoc %}
@@ -36,6 +36,7 @@
     {%- when 'arrow-up' -%}<path d="M5 12l7-7 7 7M12 5v14"/>
     {%- when 'mail' -%}<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>
     {%- when 'lock' -%}<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+    {%- when 'tag' -%}<path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4z"/><circle cx="7.5" cy="7.5" r="1.5" fill="currentColor"/>
     {%- when 'sparkle' -%}<path d="M12 3v6M12 15v6M3 12h6M15 12h6"/>
     {%- else -%}<circle cx="12" cy="12" r="9"/>
   {%- endcase -%}
