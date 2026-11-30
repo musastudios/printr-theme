@@ -13,10 +13,10 @@
       "type": "ad-landing-hero",
       "settings": {
         "eyebrow": "Boutique-grade print",
-        "heading": "Specialty business cards from $18.50",
-        "subcopy": "<p>Raised Foil, Suede soft-touch, and rich tactile stocks you feel the moment someone holds your card. Specialty Business Cards start at $18.50. Real designers review every file before it goes to press.</p>",
+        "heading": "Specialty business cards from $51.44",
+        "subcopy": "<p>Raised Foil, Suede soft-touch, and rich tactile stocks you feel the moment someone holds your card. Specialty Business Cards start at $51.44. Real designers review every file before it goes to press.</p>",
         "show_price_badge": true,
-        "badge_label": "From $18.50",
+        "badge_label": "From $51.44",
         "product": "specialty-business-card",
         "primary_label": "Shop now",
         "primary_link": "shopify://collections/business-cards",
@@ -249,7 +249,7 @@
         "t": {
           "type": "text",
           "settings": {
-            "text": "<p>Specialty Business Cards from $18.50. Upload your artwork or get design help.</p>",
+            "text": "<p>Specialty Business Cards from $51.44. Upload your artwork or get design help.</p>",
             "alignment": "center"
           },
           "blocks": {}
