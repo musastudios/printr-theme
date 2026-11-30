@@ -18,15 +18,17 @@
         "show_cta_overlay": true,
         "show_timer_overlay": true,
         "eyebrow": "SALE ENDS IN",
-        "heading": "BLACK FRIDAY: 30% OFF THE ENTIRE STORE",
-        "discount_code": "BF30",
-        "target_datetime": "2026-12-01T23:59:59-04:00",
+        "heading": "CYBER WEEK: 30% OFF SITEWIDE",
+        "discount_code": "CYBER30",
+        "target_datetime": "2026-12-07T23:59:59-04:00",
         "expired_behavior": "hide-section",
-        "expired_text": "Black Friday deal has ended",
+        "expired_text": "Cyber Week deal has ended",
         "use_theme_logo": false,
-        "cta_label": "Shop 30% Off",
+        "cta_label": "Shop now",
         "cta_url": "/collections/all-print-products",
-        "style_variant": "black-yellow"
+        "style_variant": "black-yellow",
+        "desktop_image": "shopify://shop_images/printr-cyber-week-desktop-2x.png",
+        "mobile_image": "shopify://shop_images/printr-cyber-week-mobile-2x.png"
       }
     },
     "hero": {
@@ -438,7 +440,7 @@
         "item_UJiqVf": {
           "type": "item",
           "settings": {
-            "text": "30% OFF (CODE: BF30)"
+            "text": "CYBER WEEK 30% OFF · CODE CYBER30 · Products only; excludes shipping & taxes"
           }
         },
         "i2": {
@@ -450,7 +452,7 @@
         "item_qpbU7j": {
           "type": "item",
           "settings": {
-            "text": "30% OFF (CODE: BF30)"
+            "text": "CYBER WEEK 30% OFF · CODE CYBER30 · Products only; excludes shipping & taxes"
           }
         },
         "i3": {
@@ -462,7 +464,7 @@
         "item_UBHfqF": {
           "type": "item",
           "settings": {
-            "text": "30% OFF (CODE: BF30)"
+            "text": "CYBER WEEK 30% OFF · CODE CYBER30 · Products only; excludes shipping & taxes"
           }
         },
         "i4": {
@@ -474,7 +476,7 @@
         "item_3RTL3c": {
           "type": "item",
           "settings": {
-            "text": "30% OFF (CODE: BF30)"
+            "text": "CYBER WEEK 30% OFF · CODE CYBER30 · Products only; excludes shipping & taxes"
           }
         },
         "item_cC3kab": {
@@ -492,7 +494,7 @@
         "item_xd7prA": {
           "type": "item",
           "settings": {
-            "text": "30% OFF (CODE: BF30)"
+            "text": "CYBER WEEK 30% OFF · CODE CYBER30 · Products only; excludes shipping & taxes"
           }
         }
       },
