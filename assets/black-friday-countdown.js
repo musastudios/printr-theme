@@ -166,6 +166,40 @@
     customElements.define("bf-countdown", BlackFridayCountdown);
   }
 
+  /* HTML banner: copy-code button next to the coupon pill. Delegated so it works for any section instance. */
+  if (typeof document !== "undefined" && !window.__bfCodeCopyBound) {
+    window.__bfCodeCopyBound = true;
+    document.addEventListener("click", async (event) => {
+      const btn = event.target.closest && event.target.closest("[data-bf-code-copy]");
+      if (!btn) return;
+      event.preventDefault();
+      const code = btn.getAttribute("data-code") || "";
+      const ok = await copyText(code);
+      const wrap = btn.closest(".bfh__code");
+      const status = wrap ? wrap.querySelector("[data-bf-code-status]") : null;
+      if (!ok) {
+        /* Clipboard blocked: select the code so the shopper can copy it by hand. */
+        const value = wrap ? wrap.querySelector(".bfh__code-value") : null;
+        if (value && window.getSelection) {
+          const range = document.createRange();
+          range.selectNodeContents(value);
+          const sel = window.getSelection();
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+        return;
+      }
+      const copied = btn.getAttribute("data-copied-label") || "Copied!";
+      btn.classList.add("is-copied");
+      if (status) status.textContent = copied;
+      clearTimeout(btn.__bfReset);
+      btn.__bfReset = setTimeout(() => {
+        btn.classList.remove("is-copied");
+        if (status) status.textContent = "";
+      }, 2000);
+    });
+  }
+
   const api = { pad2, normalizeDateTime, parseTarget, remainingParts, copyText };
 
   if (typeof module === "object" && module.exports) {
