@@ -70,17 +70,24 @@
 {%- if has_design -%}<p class="cart-lines__note">{{ 'design_service.cart_note' | t }}</p>{%- endif -%}
 {% stylesheet %}
   .cart-lines { list-style: none; padding: 0; margin: 0; display: grid; gap: 2rem; }
-  .cart-line { display: grid; grid-template-columns: 8rem 1fr auto; gap: 1.6rem; align-items: start; }
+  .cart-line { display: grid; grid-template-columns: 8rem minmax(0, 1fr) auto; gap: 1.6rem; align-items: start; }
+  .cart-line__info { min-width: 0; overflow-wrap: anywhere; }
   .cart-line__title { font-weight: 700; text-decoration: none; }
   .cart-line__meta { margin: .2rem 0; font-size: 1.3rem; opacity: .75; }
   .cart-line__art a { display: inline-flex; align-items: center; gap: .6rem; }
   .cart-line__art img { width: 40px; height: 40px; object-fit: cover; border-radius: 4px; border: 1px solid rgb(var(--color-border)); }
-  .cart-line__row { display: flex; gap: 1.6rem; align-items: center; margin-top: 1rem; }
+  .cart-line__row { display: flex; flex-wrap: wrap; gap: .8rem 1.6rem; align-items: center; margin-top: 1rem; }
   .cart-lines__note { margin: 1.6rem 0 0; padding: 1rem 1.2rem; border: 2px solid #000; border-radius: 12px; background: #FFF915; color: #000; font-size: 1.3rem; }
-  .cart-line__price { text-align: right; display: grid; }
+  .cart-line__price { text-align: right; display: grid; white-space: nowrap; }
   .cart-line__price s { opacity: .6; font-size: 1.3rem; }
-  .cart-line--rush { margin-top: -1.2rem; padding: 1rem 1.2rem; grid-template-columns: 1fr auto; background: #FAF8F3; border: 1.5px dashed #E3DFD4; border-radius: 1.2rem; }
+  .cart-line--rush { margin-top: -1.2rem; padding: 1rem 1.2rem; grid-template-columns: minmax(0, 1fr) auto; background: #FAF8F3; border: 1.5px dashed #E3DFD4; border-radius: 1.2rem; }
   .cart-line--rush .cart-line__media { display: none; }
   .cart-line--rush .cart-line__row { margin-top: .4rem; }
   .cart-line__rush-note { font-style: italic; }
+  @media (max-width: 419px) {
+    .cart-line { grid-template-columns: 6.4rem minmax(0, 1fr) auto; gap: 1.2rem; }
+    .cart-line--rush { grid-template-columns: minmax(0, 1fr) auto; }
+    .cart-line .qty button { width: 3.6rem; }
+    .cart-line .qty input { width: 4rem; }
+  }
 {% endstylesheet %}
