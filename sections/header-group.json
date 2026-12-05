@@ -153,7 +153,7 @@
         "black_friday": {
           "type": "announcement",
           "settings": {
-            "text": "CYBER WEEK: 30% OFF sitewide · Code CYBER30 · Through Dec 7 · Products only; excludes shipping & taxes.",
+            "text": "Boutique-grade print · Expert file review · 100% Reprint Guarantee",
             "link": "/collections/all-print-products"
           }
         }
@@ -162,7 +162,7 @@
         "black_friday"
       ],
       "settings": {
-        "color_scheme": "scheme-4",
+        "color_scheme": "scheme-5",
         "show_localization": false
       }
     }
