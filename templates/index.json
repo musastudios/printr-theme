@@ -1016,9 +1016,37 @@
         "bg_image": "shopify://shop_images/printr-bg-ink-splash.jpg",
         "bg_overlay": 25
       }
+    },
+    "bf_countdown": {
+      "type": "black-friday-countdown",
+      "settings": {
+        "enable_countdown": true,
+        "layout_mode": "html",
+        "show_logo_overlay": false,
+        "show_cta_overlay": true,
+        "show_timer_overlay": true,
+        "eyebrow": "Offer ends in",
+        "heading": "MERRY CHRISTMAS: 20% OFF YOUR HOLIDAY ORDER",
+        "discount_code": "XMAS20",
+        "target_datetime": "2026-12-24T23:59:59-04:00",
+        "expired_behavior": "hide-section",
+        "expired_text": "The Christmas offer has ended",
+        "use_theme_logo": false,
+        "cta_label": "Shop products",
+        "cta_url": "/collections/all",
+        "cta_apply_discount": true,
+        "copy_hero_1": "Merry",
+        "copy_hero_2": "Christmas",
+        "copy_offer_highlight": "20% OFF",
+        "copy_offer_rest": "your holiday order",
+        "copy_until": "Through Dec 24",
+        "copy_disclaimer": "Products only; excludes shipping & taxes.",
+        "style_variant": "black-yellow"
+      }
     }
   },
   "order": [
+    "bf_countdown",
     "hero",
     "trust_strip",
     "circles",

@@ -7,7 +7,7 @@
   assign eyebrow = section.settings.eyebrow
   assign heading = section.settings.heading
   assign code = section.settings.discount_code | strip
-  assign target = section.settings.target_datetime | default: '2026-12-01T23:59:59-04:00' | strip
+  assign target = section.settings.target_datetime | default: '2026-12-24T23:59:59-04:00' | strip
   assign expired_behavior = section.settings.expired_behavior | default: 'hide-section'
   assign expired_text = section.settings.expired_text
   assign cta_label = section.settings.cta_label
@@ -16,7 +16,7 @@
     render 'localize-url', url: cta_url
   endcapture
   assign style = section.settings.style_variant | default: 'black-yellow'
-  assign image_alt = heading | default: 'Black Friday: 30% off the entire store'
+  assign image_alt = heading | default: 'Merry Christmas: 20% off your holiday order'
   assign logo_uid = 'bf-v3-' | append: section.id
   assign placement = section.settings.overlay_placement | default: 'below-center'
   assign t_panel = section.settings.timer_panel_color | default: '#FFFFFF'
@@ -41,15 +41,15 @@
     assign bg_desktop_1x = section.settings.bg_desktop_image | image_url: width: 1920
     assign bg_desktop_2x = section.settings.bg_desktop_image | image_url: width: 3840
   else
-    assign bg_desktop_1x = 'cyber-gradient-desktop.webp' | asset_url
-    assign bg_desktop_2x = 'cyber-gradient-desktop-2x.webp' | asset_url
+    assign bg_desktop_1x = 'printr-xmas-C-desktop.webp' | asset_url
+    assign bg_desktop_2x = 'printr-xmas-C-desktop-2x.webp' | asset_url
   endif
   if section.settings.bg_mobile_image != blank
     assign bg_mobile_1x = section.settings.bg_mobile_image | image_url: width: 1080
     assign bg_mobile_2x = section.settings.bg_mobile_image | image_url: width: 2160
   else
-    assign bg_mobile_1x = 'cyber-gradient-mobile.webp' | asset_url
-    assign bg_mobile_2x = 'cyber-gradient-mobile-2x.webp' | asset_url
+    assign bg_mobile_1x = 'printr-xmas-C-mobile.webp' | asset_url
+    assign bg_mobile_2x = 'printr-xmas-C-mobile-2x.webp' | asset_url
   endif
 
   if section.settings.desktop_image != blank
@@ -231,7 +231,7 @@
             {{ 'general.countdown.ends_on' | t: datetime: target }}
           </p>
           <p class="bf-overlay__expired" data-bf-expired hidden>
-            {{ expired_text | default: 'Black Friday deal has ended' | escape }}
+            {{ expired_text | default: 'The Christmas offer has ended' | escape }}
           </p>
         </bf-countdown>
       {%- endif -%}
@@ -286,7 +286,7 @@
         </p>
 
         <p class="bf-countdown__expired" data-bf-expired hidden>
-          {{ expired_text | default: 'Black Friday deal has ended' | escape }}
+          {{ expired_text | default: 'The Christmas offer has ended' | escape }}
         </p>
       </bf-countdown>
     </div>
@@ -1166,7 +1166,7 @@
     },
     {
       "type": "paragraph",
-      "content": "One-click toggle for the Black Friday banner and timer. Set the end date in Atlantic Time (AST, UTC-4). BF30 expires December 1, 2026 at 11:59 PM AST."
+      "content": "Campaign banner and timer. Set the end date in Atlantic Time (AST, UTC-4). The Dec 24, 2026 11:59 PM AST value is a preview placeholder only; replace it when the official end date is confirmed."
     },
     {
       "type": "checkbox",
@@ -1208,29 +1208,29 @@
       "type": "text",
       "id": "eyebrow",
       "label": "Eyebrow / timer label",
-      "default": "SALE ENDS IN",
-      "info": "Optional. Try SALE ENDS IN, ENDS IN, or 24 HOURS ONLY."
+      "default": "Offer ends in",
+      "info": "Optional. Translated per locale. Example: Offer ends in."
     },
     {
       "type": "text",
       "id": "heading",
       "label": "Heading / promo text",
-      "default": "BLACK FRIDAY: 30% OFF THE ENTIRE STORE",
+      "default": "MERRY CHRISTMAS: 20% OFF YOUR HOLIDAY ORDER",
       "info": "Used in standalone bar mode and as the banner image alt text."
     },
     {
       "type": "text",
       "id": "discount_code",
       "label": "Discount code",
-      "default": "BF30",
-      "info": "Shown with a Copy code button in standalone bar mode. Leave blank to hide."
+      "default": "XMAS20",
+      "info": "Translatable. English default is the EN code. Register the Spanish code (NAVIDAD20) with translationsRegister so the pill, the copy button, and the button link all use the locale's code. Leave blank to hide."
     },
     {
       "type": "text",
       "id": "target_datetime",
       "label": "Countdown end date and time",
-      "default": "2026-12-01T23:59:59-04:00",
-      "info": "Use ISO format with timezone offset. Example for 11:59 PM AST: 2026-12-01T23:59:59-04:00"
+      "default": "2026-12-24T23:59:59-04:00",
+      "info": "PLACEHOLDER until the official end date is confirmed. Use ISO format with timezone offset. Example for 11:59 PM AST on Dec 24, 2026: 2026-12-24T23:59:59-04:00"
     },
     {
       "type": "select",
@@ -1246,7 +1246,7 @@
       "type": "text",
       "id": "expired_text",
       "label": "Expired message",
-      "default": "Black Friday deal has ended"
+      "default": "The Christmas offer has ended"
     },
     {
       "type": "header",
@@ -1260,43 +1260,44 @@
       "type": "image_picker",
       "id": "bg_desktop_image",
       "label": "Desktop background",
-      "info": "Background only, no text. 1920 x 1086 (3840 x 2172 for retina). Empty uses the bundled Cyber Week gradient."
+      "info": "Background only, no text. 1920 x 1086 (3840 x 2172 for retina). Empty uses the bundled Christmas desktop background."
     },
     {
       "type": "image_picker",
       "id": "bg_mobile_image",
       "label": "Mobile background",
-      "info": "Background only, no text. 1080 x 1350 (2160 x 2700 for retina). Empty uses the bundled Cyber Week gradient."
+      "info": "Background only, no text. 1080 x 1350 (2160 x 2700 for retina). Empty uses the bundled Christmas mobile background."
     },
     {
       "type": "text",
       "id": "copy_hero_1",
       "label": "Headline line 1",
-      "default": "Cyber"
+      "default": "Merry"
     },
     {
       "type": "text",
       "id": "copy_hero_2",
       "label": "Headline line 2",
-      "default": "Week"
+      "default": "Christmas"
     },
     {
       "type": "text",
       "id": "copy_offer_highlight",
       "label": "Offer (highlighted)",
-      "default": "30% OFF"
+      "default": "20% OFF"
     },
     {
       "type": "text",
       "id": "copy_offer_rest",
       "label": "Offer (rest)",
-      "default": "sitewide"
+      "default": "your holiday order"
     },
     {
       "type": "text",
       "id": "copy_until",
       "label": "Valid until",
-      "default": "Through Dec 7"
+      "default": "Through Dec 24",
+      "info": "PLACEHOLDER date line until the official end date is confirmed. Easy to update in this setting and its Spanish translation."
     },
     {
       "type": "text",
@@ -1360,7 +1361,7 @@
       "type": "text",
       "id": "cta_label",
       "label": "Button label",
-      "default": "Shop 30% Off"
+      "default": "Shop products"
     },
     {
       "type": "url",
