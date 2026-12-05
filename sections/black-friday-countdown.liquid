@@ -7,7 +7,7 @@
   assign eyebrow = section.settings.eyebrow
   assign heading = section.settings.heading
   assign code = section.settings.discount_code | strip
-  assign target = section.settings.target_datetime | default: '2026-12-24T23:59:59-04:00' | strip
+  assign target = section.settings.target_datetime | default: '2026-12-31T23:59:59-04:00' | strip
   assign expired_behavior = section.settings.expired_behavior | default: 'hide-section'
   assign expired_text = section.settings.expired_text
   assign cta_label = section.settings.cta_label
@@ -1166,7 +1166,7 @@
     },
     {
       "type": "paragraph",
-      "content": "Campaign banner and timer. Set the end date in Atlantic Time (AST, UTC-4). The Dec 24, 2026 11:59 PM AST value is a preview placeholder only; replace it when the official end date is confirmed."
+      "content": "Campaign banner and timer. Set the end date in Atlantic Time (AST, UTC-4). Confirmed end: December 31, 2026 at 11:59 PM AST."
     },
     {
       "type": "checkbox",
@@ -1229,8 +1229,8 @@
       "type": "text",
       "id": "target_datetime",
       "label": "Countdown end date and time",
-      "default": "2026-12-24T23:59:59-04:00",
-      "info": "PLACEHOLDER until the official end date is confirmed. Use ISO format with timezone offset. Example for 11:59 PM AST on Dec 24, 2026: 2026-12-24T23:59:59-04:00"
+      "default": "2026-12-31T23:59:59-04:00",
+      "info": "Confirmed end date: December 31, 2026 at 11:59 PM AST. Use ISO format with timezone offset. Example: 2026-12-31T23:59:59-04:00"
     },
     {
       "type": "select",
@@ -1296,8 +1296,8 @@
       "type": "text",
       "id": "copy_until",
       "label": "Valid until",
-      "default": "Through Dec 24",
-      "info": "PLACEHOLDER date line until the official end date is confirmed. Easy to update in this setting and its Spanish translation."
+      "default": "Through Dec 31",
+      "info": "Confirmed date line for December 31, 2026. Spanish translation: Hasta el 31 de dic."
     },
     {
       "type": "text",

@@ -157,7 +157,7 @@
         "black_friday": {
           "type": "announcement",
           "settings": {
-            "text": "Christmas at PRINTR: 20% OFF with code XMAS20 · Through Dec 24 · Products only; excludes shipping & taxes.",
+            "text": "Christmas at PRINTR: 20% OFF with code XMAS20 · Through Dec 31 · Products only; excludes shipping & taxes.",
             "link": "/collections/all"
           }
         }
