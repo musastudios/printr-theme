@@ -1024,7 +1024,7 @@
         "layout_mode": "html",
         "show_logo_overlay": false,
         "show_cta_overlay": true,
-        "show_timer_overlay": true,
+        "show_timer_overlay": false,
         "eyebrow": "Offer ends in",
         "heading": "MERRY CHRISTMAS: 20% OFF YOUR HOLIDAY ORDER",
         "discount_code": "XMAS20",
