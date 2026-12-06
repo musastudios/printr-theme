@@ -9,35 +9,6 @@
  */
 {
   "sections": {
-    "bf_countdown": {
-      "type": "black-friday-countdown",
-      "settings": {
-        "enable_countdown": true,
-        "layout_mode": "html",
-        "show_logo_overlay": false,
-        "show_cta_overlay": true,
-        "show_timer_overlay": true,
-        "eyebrow": "SALE ENDS IN",
-        "heading": "CYBER WEEK: 30% OFF SITEWIDE",
-        "discount_code": "CYBER30",
-        "target_datetime": "2026-12-07T23:59:59-04:00",
-        "expired_behavior": "hide-section",
-        "expired_text": "Cyber Week deal has ended",
-        "use_theme_logo": false,
-        "cta_label": "Shop now",
-        "cta_url": "/collections/all",
-        "cta_apply_discount": true,
-        "copy_hero_1": "Cyber",
-        "copy_hero_2": "Week",
-        "copy_offer_highlight": "30% OFF",
-        "copy_offer_rest": "sitewide",
-        "copy_until": "Through Dec 7",
-        "copy_disclaimer": "Products only; excludes shipping & taxes.",
-        "style_variant": "black-yellow",
-        "desktop_image": "shopify://shop_images/printr-cyber-week-desktop-2x.png",
-        "mobile_image": "shopify://shop_images/printr-cyber-week-mobile-2x.png"
-      }
-    },
     "hero": {
       "type": "slideshow",
       "blocks": {
@@ -447,7 +418,7 @@
         "item_UJiqVf": {
           "type": "item",
           "settings": {
-            "text": "CYBER WEEK 30% OFF · CODE CYBER30 · Products only; excludes shipping & taxes"
+            "text": "Boutique-grade print · Expert file review · 100% Reprint Guarantee"
           }
         },
         "i2": {
@@ -459,7 +430,7 @@
         "item_qpbU7j": {
           "type": "item",
           "settings": {
-            "text": "CYBER WEEK 30% OFF · CODE CYBER30 · Products only; excludes shipping & taxes"
+            "text": "Boutique-grade print · Expert file review · 100% Reprint Guarantee"
           }
         },
         "i3": {
@@ -471,7 +442,7 @@
         "item_UBHfqF": {
           "type": "item",
           "settings": {
-            "text": "CYBER WEEK 30% OFF · CODE CYBER30 · Products only; excludes shipping & taxes"
+            "text": "Boutique-grade print · Expert file review · 100% Reprint Guarantee"
           }
         },
         "i4": {
@@ -483,7 +454,7 @@
         "item_3RTL3c": {
           "type": "item",
           "settings": {
-            "text": "CYBER WEEK 30% OFF · CODE CYBER30 · Products only; excludes shipping & taxes"
+            "text": "Boutique-grade print · Expert file review · 100% Reprint Guarantee"
           }
         },
         "item_cC3kab": {
@@ -501,7 +472,7 @@
         "item_xd7prA": {
           "type": "item",
           "settings": {
-            "text": "CYBER WEEK 30% OFF · CODE CYBER30 · Products only; excludes shipping & taxes"
+            "text": "Boutique-grade print · Expert file review · 100% Reprint Guarantee"
           }
         }
       },
@@ -1044,6 +1015,34 @@
         "color_scheme": "scheme-1",
         "bg_image": "shopify://shop_images/printr-bg-ink-splash.jpg",
         "bg_overlay": 25
+      }
+    },
+    "bf_countdown": {
+      "type": "black-friday-countdown",
+      "settings": {
+        "enable_countdown": true,
+        "layout_mode": "html",
+        "html_bg_variant": "printr-xmas-C",
+        "show_logo_overlay": false,
+        "show_cta_overlay": true,
+        "show_timer_overlay": false,
+        "eyebrow": "Offer ends in",
+        "heading": "MERRY CHRISTMAS: 20% OFF YOUR HOLIDAY ORDER",
+        "discount_code": "XMAS20",
+        "target_datetime": "2026-12-31T23:59:59-04:00",
+        "expired_behavior": "hide-section",
+        "expired_text": "The Christmas offer has ended",
+        "use_theme_logo": false,
+        "cta_label": "Shop products",
+        "cta_url": "/collections/all",
+        "cta_apply_discount": true,
+        "copy_hero_1": "Merry",
+        "copy_hero_2": "Christmas",
+        "copy_offer_highlight": "20% OFF",
+        "copy_offer_rest": "your holiday order",
+        "copy_until": "Through Dec 31",
+        "copy_disclaimer": "Products only; excludes shipping & taxes.",
+        "style_variant": "black-yellow"
       }
     }
   },
