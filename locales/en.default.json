@@ -27,7 +27,7 @@
       "use_code": "Use code",
       "placeholder": "Your email",
       "fine_print": "Valid on products only; excludes shipping and taxes. Single-use on first order, cannot be combined with other discounts. You can unsubscribe at any time.",
-      "popup_fine_print": "Valid on products only; excludes shipping & taxes.",
+      "popup_fine_print": "Products only; excludes shipping & taxes.",
       "popup_success": "Check your inbox for your unique 15% OFF code!",
       "confirm_needed": "Check your inbox for your unique 15% OFF code!"
     },
