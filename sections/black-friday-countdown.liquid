@@ -37,19 +37,23 @@
   if is_html and section.settings.cta_apply_discount and code != blank and cta_url != blank
     assign cta_href = '/discount/' | append: code | append: '?redirect=' | append: cta_url
   endif
+  assign bg_variant = section.settings.html_bg_variant | default: 'printr-xmas-B' | strip
+  if bg_variant != 'printr-xmas-B' and bg_variant != 'printr-xmas-C'
+    assign bg_variant = 'printr-xmas-B'
+  endif
   if section.settings.bg_desktop_image != blank
     assign bg_desktop_1x = section.settings.bg_desktop_image | image_url: width: 1920
     assign bg_desktop_2x = section.settings.bg_desktop_image | image_url: width: 3840
   else
-    assign bg_desktop_1x = 'printr-xmas-C-desktop.webp' | asset_url
-    assign bg_desktop_2x = 'printr-xmas-C-desktop-2x.webp' | asset_url
+    assign bg_desktop_1x = bg_variant | append: '-desktop.webp' | asset_url
+    assign bg_desktop_2x = bg_variant | append: '-desktop-2x.webp' | asset_url
   endif
   if section.settings.bg_mobile_image != blank
     assign bg_mobile_1x = section.settings.bg_mobile_image | image_url: width: 1080
     assign bg_mobile_2x = section.settings.bg_mobile_image | image_url: width: 2160
   else
-    assign bg_mobile_1x = 'printr-xmas-C-mobile.webp' | asset_url
-    assign bg_mobile_2x = 'printr-xmas-C-mobile-2x.webp' | asset_url
+    assign bg_mobile_1x = bg_variant | append: '-mobile.webp' | asset_url
+    assign bg_mobile_2x = bg_variant | append: '-mobile-2x.webp' | asset_url
   endif
 
   if section.settings.desktop_image != blank
@@ -1257,16 +1261,27 @@
       "content": "Used when Layout is HTML banner. Only the background is an image; all text below is real, selectable and translatable."
     },
     {
+      "type": "select",
+      "id": "html_bg_variant",
+      "label": "Bundled background",
+      "default": "printr-xmas-B",
+      "options": [
+        { "value": "printr-xmas-B", "label": "Cream gift wrap (Dec 6 to 24)" },
+        { "value": "printr-xmas-C", "label": "Holiday stickers (Dec 25 to 31)" }
+      ],
+      "info": "Used when the desktop and mobile image pickers below are empty. The Dec 25 swap only changes this setting. Keep both asset sets in the theme."
+    },
+    {
       "type": "image_picker",
       "id": "bg_desktop_image",
       "label": "Desktop background",
-      "info": "Background only, no text. 1920 x 1086 (3840 x 2172 for retina). Empty uses the bundled Christmas desktop background."
+      "info": "Background only, no text. 1920 x 1086 (3840 x 2172 for retina). Empty uses the bundled background selected above."
     },
     {
       "type": "image_picker",
       "id": "bg_mobile_image",
       "label": "Mobile background",
-      "info": "Background only, no text. 1080 x 1350 (2160 x 2700 for retina). Empty uses the bundled Christmas mobile background."
+      "info": "Background only, no text. 1080 x 1350 (2160 x 2700 for retina). Empty uses the bundled background selected above."
     },
     {
       "type": "text",
