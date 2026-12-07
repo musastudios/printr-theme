@@ -66,7 +66,11 @@
             "promo_product_fallback": "br-half-fold-8-5x11",
             "promo_badge_fallback": "New",
             "promo_badge_color": "cyan",
-            "promo_cta": "Shop now", "thumb_row": true, "promo_title_fallback": "Half Fold Brochures", "promo_asset_fallback": "promo-fold-half.webp", "promo_url_fallback": "/collections/brochures"
+            "promo_cta": "Shop now",
+            "thumb_row": true,
+            "promo_title_fallback": "Half Fold Brochures",
+            "promo_asset_fallback": "promo-fold-half.webp",
+            "promo_url_fallback": "/collections/brochures"
           }
         },
         "signs": {
@@ -153,8 +157,8 @@
         "black_friday": {
           "type": "announcement",
           "settings": {
-            "text": "CYBER WEEK: 30% OFF sitewide · Code CYBER30 · Through Dec 7 · Products only; excludes shipping & taxes.",
-            "link": "/collections/all-print-products"
+            "text": "Christmas at PRINTR: 20% OFF with code XMAS20 · Through Dec 31 · Products only; excludes shipping & taxes.",
+            "link": "/collections/all"
           }
         }
       },
