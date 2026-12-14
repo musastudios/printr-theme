@@ -2,6 +2,7 @@
   <h1>{{ page.title | escape }}</h1>
   <div class="rte">{{ page.content }}</div>
 </div>
+{%- if page.handle == 'faq' -%}{% render 'faq-json-ld', content: page.content %}{%- endif -%}
 {% stylesheet %}
   .page-content { max-width: 80rem; }
 {% endstylesheet %}

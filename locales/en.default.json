@@ -8,6 +8,10 @@
  * ------------------------------------------------------------
  */
 {
+  "seo": {
+    "home_h1": "Boutique-grade custom printing for your business",
+    "org_description": "Boutique-grade custom printing for business cards, banners, signs, stickers and more, with expert file review and a 100% Reprint Guarantee."
+  },
   "general": {
     "tagged": "Tagged \"{{ tags }}\"",
     "page": "Page {{ page }}",

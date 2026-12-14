@@ -1,7 +1,46 @@
-{%- comment -%} Product JSON-LD with PRINTR as brand (never the store vendor). {%- endcomment -%}
+{%- comment -%}
+  Product JSON-LD with PRINTR as brand (never the store vendor).
+  Offers are built from REAL purchasable variant prices only: available variants with a price above 0.
+  $0 placeholder variants and sold-out variants are skipped. lowPrice / highPrice are the min / max of those prices.
+  custom.from_price is a display price and is never used here.
+  Variant loops in Liquid stop at 250 variants. When the loop saw only real variants, product.price_min / price_max
+  (computed by Shopify over ALL variants) are exact, so they are used. When placeholders exist, the loop values are used.
+{%- endcomment -%}
 {%- liquid
-  assign v0 = product.selected_or_first_available_variant
   assign img = product.featured_media | image_url: width: 1200
+  assign loop_low = 0
+  assign loop_high = 0
+  assign skipped = false
+  assign sku_variant = nil
+  for v in product.variants
+    if v.price > 0 and v.available
+      if loop_low == 0 or v.price < loop_low
+        assign loop_low = v.price
+        assign sku_variant = v
+      endif
+      if v.price > loop_high
+        assign loop_high = v.price
+      endif
+    else
+      assign skipped = true
+    endif
+  endfor
+  assign low = loop_low
+  assign high = loop_high
+  if skipped == false and product.available and product.price_min > 0
+    assign low = product.price_min
+    assign high = product.price_max
+  endif
+  assign availability = 'InStock'
+  if low == 0 and product.price_min > 0
+    comment
+      Every variant is sold out (no purchasable variant): keep the real prices and say OutOfStock.
+    endcomment
+    assign low = product.price_min
+    assign high = product.price_max
+    assign availability = 'OutOfStock'
+  endif
+  assign sku_value = sku_variant.sku | default: product.selected_or_first_available_variant.sku
 -%}
 <script type="application/ld+json">
   {
@@ -11,20 +50,17 @@
     "url": {{ request.origin | append: product.url | json }},
     {%- if product.featured_media %}"image": [{{ 'https:' | append: img | json }}],{% endif %}
     "description": {{ product.description | replace: 'Caguas Copy', 'PRINTR' | strip_html | strip_newlines | truncate: 500 | json }},
-    {%- if v0.sku != blank %}"sku": {{ v0.sku | json }},{% endif %}
-    "brand": { "@type": "Brand", "name": "PRINTR" },
-    "offers": [
-      {%- for v in product.variants limit: 100 -%}
-        {
-          "@type": "Offer",
-          "url": {{ request.origin | append: v.url | json }},
-          {%- if v.sku != blank %}"sku": {{ v.sku | json }},{% endif %}
-          "price": {{ v.price | divided_by: 100.0 | json }},
-          "priceCurrency": {{ cart.currency.iso_code | json }},
-          "availability": "https://schema.org/{% if v.available %}InStock{% else %}OutOfStock{% endif %}",
-          "seller": { "@type": "Organization", "name": "PRINTR" }
-        }{% unless forloop.last %},{% endunless %}
-      {%- endfor -%}
-    ]
+    {%- if sku_value != blank %}"sku": {{ sku_value | json }},{% endif %}
+    "brand": { "@type": "Brand", "name": "PRINTR" }{% if low > 0 %},
+    "offers": {
+      "@type": "AggregateOffer",
+      "url": {{ request.origin | append: product.url | json }},
+      "priceCurrency": {{ cart.currency.iso_code | json }},
+      "lowPrice": {{ low | divided_by: 100.0 | round: 2 | json }},
+      "highPrice": {{ high | divided_by: 100.0 | round: 2 | json }},
+      "availability": "https://schema.org/{{ availability }}",
+      "itemCondition": "https://schema.org/NewCondition",
+      "seller": { "@type": "Organization", "name": "PRINTR" }
+    }{% endif %}
   }
 </script>
