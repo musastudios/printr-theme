@@ -1,0 +1,32 @@
+{% doc %}
+  FAQPage JSON-LD built from the page's own visible content, so it always matches the FAQ in EN and /es/.
+  Convention in the page body: each question is an <h3> followed by its answer (paragraphs, links).
+  @param {string} content - The page content (page.content)
+  @example
+  {% render 'faq-json-ld', content: page.content %}
+{% enddoc %}
+{%- liquid
+  assign chunks = content | split: '<h3>'
+  assign emitted = 0
+-%}
+{%- capture faq_items -%}
+  {%- for chunk in chunks offset: 1 -%}
+    {%- assign parts = chunk | split: '</h3>' -%}
+    {%- assign q = parts[0] | strip_html | replace: '&amp;', '&' | replace: '&#39;', "'" | replace: '&quot;', '"' | strip -%}
+    {%- assign a = parts[1] | strip_html | strip_newlines | replace: '&amp;', '&' | replace: '&#39;', "'" | replace: '&quot;', '"' | strip -%}
+    {%- if q != blank and a != blank -%}
+      {%- if emitted > 0 -%},{%- endif -%}
+      { "@type": "Question", "name": {{ q | json }}, "acceptedAnswer": { "@type": "Answer", "text": {{ a | json }} } }
+      {%- assign emitted = emitted | plus: 1 -%}
+    {%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- if emitted > 0 -%}
+<script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [{{ faq_items }}]
+  }
+</script>
+{%- endif -%}

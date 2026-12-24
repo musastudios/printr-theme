@@ -1,0 +1,35 @@
+{% doc %}
+  Organization JSON-LD for the homepage (EN and /es/). No address or printing location on purpose.
+  sameAs comes only from the social links already configured in theme settings; it is omitted when none are set.
+  @example
+  {% render 'organization-json-ld' %}
+{% enddoc %}
+{%- liquid
+  assign same_as = ''
+  assign social_keys = 'social_instagram_link,social_facebook_link,social_tiktok_link' | split: ','
+  for key in social_keys
+    assign link = settings[key] | strip
+    if link != blank
+      assign same_as = same_as | append: link | append: '|'
+    endif
+  endfor
+  assign same_as_list = same_as | split: '|'
+  if settings.logo != blank
+    assign logo_url = settings.logo | image_url: width: 600 | prepend: 'https:'
+  else
+    assign logo_url = 'printr-logo.svg' | asset_url | prepend: 'https:' | split: '?' | first
+  endif
+-%}
+<script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "@id": {{ request.origin | append: '/#organization' | json }},
+    "name": "PRINTR",
+    "alternateName": {{ shop.name | json }},
+    "url": {{ request.origin | append: routes.root_url | json }},
+    "logo": {{ logo_url | json }},
+    "description": {{ 'seo.org_description' | t | json }}{% if same_as_list.size > 0 %},
+    "sameAs": {{ same_as_list | json }}{% endif %}
+  }
+</script>
