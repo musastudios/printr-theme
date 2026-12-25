@@ -29,6 +29,7 @@
       <meta name="description" content="{{ pd_clean | escape_once }}">
     {% endif %}
     {% render 'meta-tags' %}
+    {%- if request.page_type == 'index' -%}{% render 'organization-json-ld' %}{%- endif -%}
     {% render 'css-variables' %}
     {%- if settings.page_transitions -%}<style>@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}</style>{%- endif -%}
     {{ 'base.css' | asset_url | stylesheet_tag }}
@@ -82,6 +83,7 @@
     <a class="skip-link visually-hidden-focusable" href="#MainContent">{{ 'accessibility.skip_to_content' | t }}</a>
     {% sections 'header-group' %}
     <main id="MainContent" class="main" role="main" tabindex="-1">
+      {%- if request.page_type == 'index' -%}<h1 class="visually-hidden">{{ 'seo.home_h1' | t }}</h1>{%- endif -%}
       {{ content_for_layout }}
     </main>
     {% sections 'footer-group' %}

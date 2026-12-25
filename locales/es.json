@@ -8,6 +8,10 @@
  * ------------------------------------------------------------
  */
 {
+  "seo": {
+    "home_h1": "Impresión personalizada de calidad boutique para tu negocio",
+    "org_description": "Impresión personalizada de calidad boutique para tarjetas de presentación, banners, rótulos, calcomanías y más, con revisión experta de archivos y garantía de reimpresión 100%."
+  },
   "general": {
     "tagged": "Etiquetado \"{{ tags }}\"",
     "page": "Página {{ page }}",
