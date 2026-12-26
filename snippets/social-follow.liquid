@@ -1,0 +1,11 @@
+{% doc %}
+  Compact "Follow @shopprintr" block for contact, article, order, and welcome pages.
+  @param {string} [surface] - "light" or "dark"
+{% enddoc %}
+{%- if settings.social_instagram_link != blank or settings.social_facebook_link != blank or settings.social_tiktok_link != blank or settings.social_x_link != blank -%}
+  {{ 'social-icons.css' | asset_url | stylesheet_tag }}
+  <div class="social-follow">
+    <p class="social-follow__label">{{ 'general.social.follow' | t }}</p>
+    {% render 'social-icons', surface: surface %}
+  </div>
+{%- endif -%}

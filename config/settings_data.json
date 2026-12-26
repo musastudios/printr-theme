@@ -15,6 +15,10 @@
     "growth_subscribe_url": "https://growth.printr.shop/api/subscribe",
     "growth_turnstile_site_key": "0x4AAAAAAGQBm4-y5v-TGkJ8",
     "growth_ref_redirect": "/collections/all-print-products",
+    "social_instagram_link": "https://www.instagram.com/shopprintr/",
+    "social_facebook_link": "https://www.facebook.com/shopprintr/",
+    "social_tiktok_link": "https://www.tiktok.com/@shopprintr",
+    "social_x_link": "https://x.com/PrintrShop",
     "sections": {
       "cart-drawer": {
         "type": "cart-drawer",

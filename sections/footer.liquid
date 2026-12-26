@@ -4,11 +4,7 @@
     <div class="footer__brand">
       {%- if settings.logo != blank -%}{{ settings.logo | image_url: width: 400 | image_tag: loading: 'lazy', alt: shop.name, class: 'footer__logo', widths: '200, 400' }}{%- elsif settings.show_brand_logo -%}{% render 'printr-logo', uid: 'footer', class: 'footer__logo' %}{%- else -%}<p class="footer__wordmark">{{ shop.name }}</p>{%- endif -%}
       {%- if section.settings.text != blank -%}<div class="rte footer__brand-text">{{ section.settings.text }}</div>{%- endif -%}
-      <ul class="footer__social" role="list">
-        {%- if settings.social_instagram_link != blank -%}<li><a href="{{ settings.social_instagram_link }}" class="footer__social-link" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor"/></svg><span class="visually-hidden">{{ 'general.social.instagram' | t }}</span></a></li>{%- endif -%}
-        {%- if settings.social_facebook_link != blank -%}<li><a href="{{ settings.social_facebook_link }}" class="footer__social-link" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/></svg><span class="visually-hidden">{{ 'general.social.facebook' | t }}</span></a></li>{%- endif -%}
-        {%- if settings.social_tiktok_link != blank -%}<li><a href="{{ settings.social_tiktok_link }}" class="footer__social-link" target="_blank" rel="noopener noreferrer"><svg aria-hidden="true" focusable="false" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3v11a3.5 3.5 0 1 1-3-3.46M14 3c.5 2.5 2.5 4.5 5 5"/></svg><span class="visually-hidden">{{ 'general.social.tiktok' | t }}</span></a></li>{%- endif -%}
-      </ul>
+      {% render 'social-icons', class: 'footer__social', surface: 'dark' %}
     </div>
     {%- for block in section.blocks -%}
       {%- case block.type -%}
@@ -146,7 +142,7 @@
     .footer__newsletter .form__message { grid-column: 1 / -1; }
   }
   @media (min-width: 1100px) {
-    .footer__grid { grid-template-columns: minmax(14.3rem, 18.2rem) repeat(4, minmax(0, 1fr)); }
+    .footer__grid { grid-template-columns: minmax(20rem, 22.4rem) repeat(4, minmax(0, 1fr)); }
     .footer__brand { grid-column: auto; display: block; }
     .footer__logo { width: 15.4rem; margin-bottom: 1.4rem; }
     .footer__brand-text { max-width: none; }

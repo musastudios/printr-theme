@@ -12,6 +12,7 @@
     <div class="field"><label for="ContactBody">{{ 'sections.contact.message' | t }}</label><textarea id="ContactBody" name="contact[body]" rows="6">{{ form.body }}</textarea></div>
     <button type="submit" class="button">{{ 'sections.contact.send' | t }}</button>
   {%- endform -%}
+  {% render 'social-follow', surface: 'light' %}
 </div>
 {% stylesheet %}
   .contact { max-width: 80rem; }

@@ -36,6 +36,7 @@
       {%- endform -%}
     </section>
   {%- endif -%}
+  {% render 'social-follow', surface: 'light' %}
   <a class="button button--secondary" href="{{ blog.url }}">{{ 'sections.blog.back' | t }}</a>
 </article>
 {% stylesheet %}
