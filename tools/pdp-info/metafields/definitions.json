@@ -1,0 +1,33 @@
+{
+  "_comment": "Product metafield definitions for the product-page tabs. READY TO APPLY, NOT APPLIED. Needs the store owner's explicit OK (store write). The theme works without them through assets/pdp-info.json; a metafield value, when present, wins.",
+  "definitions": [
+    {
+      "ownerType": "PRODUCT",
+      "namespace": "custom",
+      "key": "use_cases",
+      "name": "Use cases",
+      "description": "Industries and uses shown as icon tiles under the product description. Keys, e.g. real_estate, legal, retail (see locales products.info.use.*).",
+      "type": "list.single_line_text_field",
+      "access": { "storefront": "PUBLIC_READ" }
+    },
+    {
+      "ownerType": "PRODUCT",
+      "namespace": "custom",
+      "key": "shape",
+      "name": "Shape",
+      "description": "Shape row in the Specs tab: rectangle, square, rect_square, teardrop or feather. Blank = derived from the sizes.",
+      "type": "single_line_text_field",
+      "access": { "storefront": "PUBLIC_READ" }
+    },
+    {
+      "ownerType": "PRODUCT",
+      "namespace": "custom",
+      "key": "template_profiles",
+      "name": "Template families",
+      "description": "Print profiles whose templates are listed in the Templates tab, for products that sell several families (fold types, card shapes). Blank = the product's own Print profile.",
+      "type": "list.metaobject_reference",
+      "validations": [{ "name": "metaobject_definition_id", "value": "{{print_profile_definition_id}}" }],
+      "access": { "storefront": "PUBLIC_READ" }
+    }
+  ]
+}

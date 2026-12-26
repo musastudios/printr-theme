@@ -34,13 +34,6 @@
             "heading": "Paper & finish specs"
           }
         },
-        "files": {
-          "type": "collapsible",
-          "settings": {
-            "heading": "File setup guide",
-            "content": "<p>PDF, 300 dpi, CMYK, 0.125\" bleed on all sides.</p>"
-          }
-        },
         "pickup": {
           "type": "pickup",
           "settings": {}
@@ -80,7 +73,6 @@
         "actions",
         "desc",
         "specs",
-        "files",
         "tabs"
       ]
     },

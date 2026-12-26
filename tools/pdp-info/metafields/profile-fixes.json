@@ -1,0 +1,9 @@
+{
+  "_comment": "Optional second step, NOT APPLIED, needs the store owner's explicit OK. These products point at the wrong print profile (template family) today, which also affects the artwork uploader. Each line sets product metafield custom.print_profile.",
+  "custom.print_profile": {
+    "bc-raised-spot-uv-2-x-3-5-us-standard": "raised-spot-uv-business-cards",
+    "bc-raised-foil-2-x-3-5-us-standard": "raised-foil-business-cards",
+    "bc-dual-raised-2-x-3-5-us-standard": "dual-raised-business-cards",
+    "bumper-stickers": "adhesive-vinyl-bumper-sticker"
+  }
+}

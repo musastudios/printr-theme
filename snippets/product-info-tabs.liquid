@@ -1,14 +1,52 @@
 {% doc %}
-  Left-column product info as rounded tabs: Details, Description, Specs, Templates.
-  Details = Tabs block extra tabs + production time; Specs = Collapsible blocks.
+  Left-column product info as rounded tabs: Description (first, open by default), Specs, Templates, Details.
+  Description = product description + "Great for" icon grid (snippets/pdp-use-cases.liquid).
+  Specs = what can be ordered + turnaround (snippets/pdp-specs.liquid, pdp-turnaround-summary.liquid).
+  Templates = file setup facts + per-size template downloads (snippets/pdp-templates.liquid).
+  Details = the Tabs block extras (shipping text); it only appears when it has content.
+  Other non-empty Collapsible blocks are shown at the end of Specs.
   @param {product} product - Product
   @param {variant} variant - Selected variant
   @param {object} section - main-product section
 {% enddoc %}
 {%- liquid
   assign uid = 'PInfo-' | append: section.id
-  assign names = 'details,description,specs,templates' | split: ','
+  assign has_profile = false
+  if product.metafields.custom.print_profile.value != blank
+    assign has_profile = true
+  endif
 -%}
+{%- comment -%}
+  Details tab content: the Tabs block extras. The generic "Artwork setup" text (tab 2) is skipped on products that
+  have a print profile, because the Templates tab now carries the real per-size file setup.
+{%- endcomment -%}
+{%- capture details_html -%}
+  {%- for block in section.blocks -%}
+    {%- if block.type == 'tabs' -%}
+      <div {{ block.shopify_attributes }}>
+        {%- for n in (1..3) -%}
+          {%- capture hkey %}tab_{{ n }}{% endcapture -%}
+          {%- capture ckey %}tab_{{ n }}_content{% endcapture -%}
+          {%- if n == 1 and block.settings.tab_1_use_description -%}{%- continue -%}{%- endif -%}
+          {%- if n == 2 and has_profile -%}{%- continue -%}{%- endif -%}
+          {%- if block.settings[hkey] != blank and block.settings[ckey] != blank -%}
+            <h3 class="pinfo__h">{{ block.settings[hkey] | escape }}</h3>
+            {{ block.settings[ckey] }}
+          {%- endif -%}
+        {%- endfor -%}
+      </div>
+    {%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- assign details_html = details_html | strip -%}
+{%- assign has_details = false -%}
+{%- if details_html contains '<h3' or details_html contains '<p' -%}
+  {%- assign has_details = true -%}
+{%- endif -%}
+{%- assign names = 'description,specs,templates' | split: ',' -%}
+{%- if has_details -%}
+  {%- assign names = 'description,specs,templates,details' | split: ',' -%}
+{%- endif -%}
 <tabs-component class="pinfo">
   <div class="pinfo__list" role="tablist" aria-label="{{ 'products.info.tabs_label' | t }}">
     {%- for n in names -%}
@@ -25,45 +63,34 @@
     {%- endfor -%}
   </div>
   <div class="pinfo__card">
-    <div class="pinfo__panel rte" role="tabpanel" tabindex="0" id="{{ uid }}-p-details" aria-labelledby="{{ uid }}-t-details" hidden>
-      {%- for block in section.blocks -%}
-        {%- if block.type == 'tabs' -%}
-          <div {{ block.shopify_attributes }}>
-            {%- for n in (1..3) -%}
-              {%- capture hkey %}tab_{{ n }}{% endcapture -%}
-              {%- capture ckey %}tab_{{ n }}_content{% endcapture -%}
-              {%- if n == 1 and block.settings.tab_1_use_description -%}{%- continue -%}{%- endif -%}
-              {%- if block.settings[hkey] != blank and block.settings[ckey] != blank -%}
-                <h3 class="pinfo__h">{{ block.settings[hkey] | escape }}</h3>
-                {{ block.settings[ckey] }}
-              {%- endif -%}
-            {%- endfor -%}
-          </div>
-        {%- endif -%}
-      {%- endfor -%}
-      {%- if product.metafields.custom.turnaround != blank -%}
-        <p><strong>{{ 'products.product.turnaround' | t }}:</strong> {{ product.metafields.custom.turnaround }}</p>
-      {%- endif -%}
-    </div>
     <div class="pinfo__panel rte" role="tabpanel" tabindex="0" id="{{ uid }}-p-description" aria-labelledby="{{ uid }}-t-description">
       {%- for block in section.blocks -%}
         {%- if block.type == 'description' -%}<div {{ block.shopify_attributes }}>{{ product.description | replace: 'Caguas Copy', 'PRINTR' }}</div>{%- endif -%}
       {%- endfor -%}
+      {% render 'pdp-use-cases', product: product %}
     </div>
     <div class="pinfo__panel rte" role="tabpanel" tabindex="0" id="{{ uid }}-p-specs" aria-labelledby="{{ uid }}-t-specs" hidden>
+      {% render 'pdp-specs', product: product, variant: variant %}
       {%- for block in section.blocks -%}
         {%- if block.type == 'collapsible' -%}
-          <div {{ block.shopify_attributes }}>
-            <h3 class="pinfo__h">{{ block.settings.heading | escape }}</h3>
-            {{ block.settings.content }}{{ block.settings.page.content }}
-          </div>
+          {%- assign extra = block.settings.content | append: block.settings.page.content | strip -%}
+          {%- if extra != blank -%}
+            <div {{ block.shopify_attributes }}>
+              <h3 class="pinfo__h">{{ block.settings.heading | escape }}</h3>
+              {{ block.settings.content }}{{ block.settings.page.content }}
+            </div>
+          {%- endif -%}
         {%- endif -%}
       {%- endfor -%}
     </div>
     <div class="pinfo__panel" role="tabpanel" tabindex="0" id="{{ uid }}-p-templates" aria-labelledby="{{ uid }}-t-templates" hidden>
-      <p>{{ 'products.info.templates_intro' | t }}</p>
-      {% render 'product-templates', product: product, variant: variant %}
+      {% render 'pdp-templates', product: product, variant: variant %}
     </div>
+    {%- if has_details -%}
+      <div class="pinfo__panel rte" role="tabpanel" tabindex="0" id="{{ uid }}-p-details" aria-labelledby="{{ uid }}-t-details" hidden>
+        {{ details_html }}
+      </div>
+    {%- endif -%}
   </div>
 </tabs-component>
 {% stylesheet %}

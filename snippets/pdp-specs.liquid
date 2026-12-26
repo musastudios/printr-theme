@@ -1,0 +1,176 @@
+{% doc %}
+  Specs tab body. Lists only what this product can actually be ordered with:
+    - configurator products: the groups and quantities in the product metafield custom.configurator (labels in EN/ES),
+    - other products: the product's own options.
+  Adds a Shape row (derived from the sizes, or custom.shape / the theme fallback) and the turnaround list for the
+  selected variant (snippets/pdp-turnaround-summary.liquid).
+  Never assign the JSON metafield .value to a variable: Shopify stringifies it and .groups goes blank.
+  @param {product} product - Product
+  @param {variant} variant - Selected variant
+{% enddoc %}
+{%- liquid
+  assign lang = request.locale.iso_code
+  assign max_chips = 8
+  assign has_cfg = false
+  if product.metafields.custom.configurator.value.groups.size > 0
+    assign has_cfg = true
+  endif
+
+  comment
+    Shape: metafield custom.shape, else theme fallback, else derived from the size trims of flat / folded products.
+  endcomment
+  assign shape = product.metafields.custom.shape.value
+  if shape == blank
+    capture fallback
+      render 'pdp-info-data', product: product
+    endcapture
+    assign fb_parts = fallback | strip | split: '|'
+    assign shape = fb_parts[1]
+  endif
+  assign mode = product.metafields.custom.print_profile.value.mode.value
+  assign has_type_group = false
+  assign has_rect = false
+  assign has_square = false
+  if has_cfg
+    for g in product.metafields.custom.configurator.value.groups
+      if g.key == 'type'
+        assign has_type_group = true
+      endif
+      if g.key == 'size'
+        for v in g.values
+          if v.trim.size == 2
+            if v.trim[0] == v.trim[1]
+              assign has_square = true
+            else
+              assign has_rect = true
+            endif
+          endif
+        endfor
+      endif
+    endfor
+  endif
+  if shape == blank and has_cfg and has_type_group == false and mode != 'die_cut' and mode != 'apparel_area'
+    if has_rect and has_square
+      assign shape = 'rect_square'
+    elsif has_square
+      assign shape = 'square'
+    elsif has_rect
+      assign shape = 'rectangle'
+    endif
+  endif
+-%}
+<div class="pspec" data-pdp-specs>
+  <p class="pspec__intro">{{ 'products.info.specs_intro' | t }}</p>
+  <dl class="pspec__list" data-swap="pinfo-specs">
+    {%- if has_cfg -%}
+      {%- for g in product.metafields.custom.configurator.value.groups -%}
+        {%- assign glabel = g.label[lang] | default: g.label.en | default: g.key -%}
+        {%- assign total = g.values.size -%}
+        <div class="pspec__row">
+          <dt><span>{{ glabel | escape }}</span></dt>
+          <dd>
+            <ul class="pchips" role="list">
+              {%- for v in g.values limit: max_chips -%}
+                <li>{{ v.label[lang] | default: v.label.en | default: v.v | escape }}</li>
+              {%- endfor -%}
+            </ul>
+            {%- if total > max_chips -%}
+              {%- assign extra = total | minus: max_chips -%}
+              <details class="pchips__more">
+                <summary><span class="pchips__open">{{ 'products.info.specs_show_more' | t: count: extra }}</span><span class="pchips__close">{{ 'products.info.specs_show_less' | t }}</span></summary>
+                <ul class="pchips" role="list">
+                  {%- for v in g.values offset: max_chips -%}
+                    <li>{{ v.label[lang] | default: v.label.en | default: v.v | escape }}</li>
+                  {%- endfor -%}
+                </ul>
+              </details>
+            {%- endif -%}
+          </dd>
+        </div>
+      {%- endfor -%}
+    {%- else -%}
+      {%- for option in product.options_with_values -%}
+        {%- if option.name == 'Title' -%}{%- continue -%}{%- endif -%}
+        {%- assign total = option.values.size -%}
+        <div class="pspec__row">
+          <dt><span>{{ option.name | escape }}</span></dt>
+          <dd>
+            <ul class="pchips" role="list">
+              {%- for value in option.values limit: max_chips -%}
+                <li>{{ value | escape }}</li>
+              {%- endfor -%}
+            </ul>
+            {%- if total > max_chips -%}
+              {%- assign extra = total | minus: max_chips -%}
+              <details class="pchips__more">
+                <summary><span class="pchips__open">{{ 'products.info.specs_show_more' | t: count: extra }}</span><span class="pchips__close">{{ 'products.info.specs_show_less' | t }}</span></summary>
+                <ul class="pchips" role="list">
+                  {%- for value in option.values offset: max_chips -%}
+                    <li>{{ value | escape }}</li>
+                  {%- endfor -%}
+                </ul>
+              </details>
+            {%- endif -%}
+          </dd>
+        </div>
+      {%- endfor -%}
+    {%- endif -%}
+
+    {%- if shape != blank -%}
+      {%- capture shape_key %}products.info.shape_{{ shape }}{% endcapture -%}
+      {%- assign shape_label = shape_key | t -%}
+      {%- unless shape_label contains 'translation missing' -%}
+        <div class="pspec__row">
+          <dt><span>{{ 'products.info.spec_shape' | t }}</span></dt>
+          <dd><ul class="pchips" role="list"><li>{{ shape_label }}</li></ul></dd>
+        </div>
+      {%- endunless -%}
+    {%- endif -%}
+
+    {%- if has_cfg and product.metafields.custom.configurator.value.qty.size > 0 -%}
+      <div class="pspec__row">
+        <dt><span>{{ 'products.product.configurator.quantity' | t }}</span></dt>
+        <dd>
+          <ul class="pchips" role="list">
+            {%- for q in product.metafields.custom.configurator.value.qty -%}
+              <li>{{ q }}</li>
+            {%- endfor -%}
+          </ul>
+        </dd>
+      </div>
+    {%- endif -%}
+
+    {% render 'pdp-turnaround-summary', product: product, variant: variant %}
+  </dl>
+  <p class="pspec__fine">{{ 'products.info.specs_note' | t }}</p>
+</div>
+{% stylesheet %}
+  .pspec__intro { margin: 0 0 1.4rem; }
+  .pspec__list { margin: 0; display: grid; gap: 0; }
+  .pspec__row { display: grid; grid-template-columns: minmax(11rem, 17rem) 1fr; gap: 1.2rem 2rem; padding: 1.2rem 0; border-top: 2px dashed rgba(0,0,0,.2); }
+  .pspec__row:first-child { border-top: 0; padding-top: 0; }
+  .pspec__row dt { font-weight: 700; display: flex; gap: .6rem; align-items: flex-start; }
+  .pspec__row dt .pdp-ic { margin-top: .1rem; flex: none; }
+  .pspec__row dd { margin: 0; min-width: 0; }
+  .pchips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .6rem; }
+  .pchips li { padding: .35rem 1rem; background: #fff; border: 2px solid #000; border-radius: 999px; font-size: 1.4rem; line-height: 1.35; }
+  .pchips__more { margin-top: .8rem; }
+  .pchips__more summary { cursor: pointer; font-weight: 700; font-size: 1.4rem; width: fit-content; text-decoration: underline; text-underline-offset: .25em; list-style: none; }
+  .pchips__more summary::-webkit-details-marker { display: none; }
+  .pchips__more summary:focus-visible { outline: 2px solid #000; outline-offset: 3px; border-radius: .4rem; }
+  .pchips__more .pchips { margin-top: .8rem; }
+  .pchips__close { display: none; }
+  .pchips__more[open] .pchips__open { display: none; }
+  .pchips__more[open] .pchips__close { display: inline; }
+  .pta { list-style: none; margin: 0; padding: 0; display: grid; gap: .8rem; }
+  .pta__item { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1rem; padding: .9rem 1.2rem; background: #fff; border: 2px solid #000; border-radius: 1.2rem; }
+  .pta__ic { display: grid; place-items: center; width: 3.4rem; height: 3.4rem; border: 2px solid #000; border-radius: 1rem; background: #F3E7EA; }
+  .pta__item--default .pta__ic { background: #B9E8C9; }
+  .pta__txt { display: grid; line-height: 1.3; }
+  .pta__txt span { font-size: 1.3rem; opacity: .8; }
+  .pta__fee { font-weight: 700; font-size: 1.3rem; text-align: right; }
+  .pta__fee--paid { background: #FEF956; border: 2px solid #000; border-radius: 999px; padding: .2rem 1rem; }
+  .pspec__fine { margin: 1rem 0 0; font-size: 1.3rem; opacity: .75; }
+  .pspec__txt { margin: 0; }
+  @media (max-width: 749px) { .pspec__row { grid-template-columns: 1fr; gap: .6rem; } .pta__item { grid-template-columns: auto 1fr; } .pta__fee { grid-column: 1 / -1; text-align: left; } }
+{% endstylesheet %}
