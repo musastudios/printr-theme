@@ -37,32 +37,30 @@
   {%- assign qty_name = cfg.options_map.qty | default: 'Qty' -%}
   {%- assign config_name = cfg.options_map.config | default: 'Config' -%}
   {%- comment -%}
-    codes: composed config code -> current Config option value name, read from the variant metafield
-    custom.supplier_option_code (JSON keyed by option name). Lets the option values carry readable names
-    while the configurator keeps composing codes; a code missing here falls back to itself in the script.
-    Reads the first 250 variants (Liquid cap), deduped per option value. Every Config value of the
-    configurator products appears within its first 250 variants (checked 2026-10-25).
+    codes: composed config code -> current Config option value name.
+    Never loops product.variants (which caps at 250 in Liquid). Uses custom.configurator.codes when
+    present, else reads product.options_with_values for the Config option (uncapped up to 2,048 variants).
+    Any code still unmapped on the initial Size/Qty is resolved in brochure-configurator.js against
+    product.options_with_values.
   {%- endcomment -%}
-  {%- assign bc_seen = '|' -%}
   <script type="application/json" data-bc-product>
-    {"options":{{ product.options | json }},"qty":{{ qty_name | json }},"codes":{
+    {"options":{{ product.options | json }},"qty":{{ qty_name | json }},"codes":{%- if cfg.codes != blank -%}{{ cfg.codes | json }}{%- else -%}{
       {%- assign bc_first = true -%}
-      {%- for v in product.variants -%}
-        {%- assign bc_name = v.options[0] -%}
-        {%- for o in product.options -%}
-          {%- if o == config_name -%}{%- assign bc_name = v.options[forloop.index0] -%}{%- endif -%}
-        {%- endfor -%}
-        {%- assign bc_tok = '|' | append: bc_name | append: '|' -%}
-        {%- unless bc_seen contains bc_tok -%}
-          {%- assign bc_seen = bc_seen | append: bc_name | append: '|' -%}
-          {%- assign bc_code = v.metafields.custom.supplier_option_code.value[config_name] -%}
-          {%- if bc_code != blank -%}
-            {%- unless bc_first -%},{%- endunless -%}{{ bc_code | json }}:{{ bc_name | json }}
-            {%- assign bc_first = false -%}
-          {%- endif -%}
-        {%- endunless -%}
+      {%- for option in product.options_with_values -%}
+        {%- if option.name == config_name -%}
+          {%- for ov in option.values -%}
+            {%- assign bc_v = ov.variant -%}
+            {%- if bc_v != blank -%}
+              {%- assign bc_code = bc_v.metafields.custom.supplier_option_code.value[config_name] -%}
+              {%- if bc_code != blank -%}
+                {%- unless bc_first -%},{%- endunless -%}{{ bc_code | json }}:{{ ov.name | json }}
+                {%- assign bc_first = false -%}
+              {%- endif -%}
+            {%- endif -%}
+          {%- endfor -%}
+        {%- endif -%}
       {%- endfor -%}
-    },"values":{
+    }{%- endif -%},"values":{
       {%- for option in product.options_with_values -%}
         {{ option.name | json }}:{
           {%- for ov in option.values -%}{{ ov.name | json }}:{{ ov.id }}{%- unless forloop.last -%},{%- endunless -%}{%- endfor -%}
