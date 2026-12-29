@@ -59,7 +59,32 @@
     async load() { if (!this.config && this.o.url) this.config = await (await fetch(this.o.url)).json(); return this; }
     getSchema() { return this.config; }
     getRules() { return this.config.rules || []; }
-    want(sel) { const m = this.config.options_map || { size: 'Size', qty: 'Qty', config: 'Config' }; const code = configCode(this.config, sel); const codes = this.product.codes || {}; return { [m.size]: sel.size, [m.qty]: String(sel.qty), [m.config]: Object.prototype.hasOwnProperty.call(codes, code) ? codes[code] : code }; }
+    resolveConfigName(sel, code, optName) {
+      const cfgCodes = (this.config && this.config.codes) || {};
+      if (Object.prototype.hasOwnProperty.call(cfgCodes, code)) return cfgCodes[code];
+      const prodCodes = this.product.codes || {};
+      if (Object.prototype.hasOwnProperty.call(prodCodes, code)) return prodCodes[code];
+      const avail = Object.keys((this.product.values && this.product.values[optName]) || {});
+      if (!avail.length || avail.includes(code)) return code;
+      const keys = this.config.config_code || [];
+      const labels = keys.map((k) => {
+        const g = (this.config.groups || []).find((x) => x.key === k);
+        const item = g && (g.values || []).find((x) => String(x.v) === String(sel[k]));
+        if (!item) return '';
+        return typeof item.label === 'object' ? (item.label.en || '') : String(item.label || '');
+      }).filter(Boolean).join(' ');
+      if (!labels) return code;
+      const wordSet = (s) => new Set(String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().split(/\s+/).filter(Boolean));
+      const selW = wordSet(labels);
+      const jaccard = (a, b) => { let i = 0; for (const x of a) if (b.has(x)) i++; return i / (a.size + b.size - i || 1); };
+      const scored = avail.map((n) => ({ n, s: jaccard(selW, wordSet(n)) })).sort((a, b) => b.s - a.s);
+      if (scored[0] && scored[0].s >= 0.7 && (!scored[1] || scored[0].s > scored[1].s)) {
+        prodCodes[code] = scored[0].n;
+        return scored[0].n;
+      }
+      return code;
+    }
+    want(sel) { const m = this.config.options_map || { size: 'Size', qty: 'Qty', config: 'Config' }; const code = configCode(this.config, sel); return { [m.size]: sel.size, [m.qty]: String(sel.qty), [m.config]: this.resolveConfigName(sel, code, m.config) }; }
     key(sel) { const w = this.want(sel); return this.product.options.filter((n) => n !== this.product.qty).map((n) => `${w[n]}|`).join(''); }
     add(d) { if (d && d.key != null) this.cache.set(d.key, new Map((d.tiers || []).filter((t) => t.id).map((t) => [String(t.qty), t]))); }
     has(sel) { return this.cache.has(this.key(sel)); }
@@ -123,7 +148,24 @@
       this.money = (n) => new Intl.NumberFormat(this.dataset.locale || undefined, { style: 'currency', currency: this.dataset.currency || 'USD' }).format(n);
       this.adapter = new StaticJsonAdapter({ config: json('[data-bc-config]'), url: this.dataset.configUrl, product, initial: json('[data-bc-variants]'), fetchUrl: this.dataset.productUrl || location.pathname, sectionId: this.dataset.section });
       try { await this.adapter.load(); } catch (e) { this.querySelector('[data-bc-steps]').textContent = this.t.error || 'Error'; return; }
-      this.schema = this.adapter.getSchema(product);
+      const rawSchema = this.adapter.getSchema(product);
+      const sizeOptName = (rawSchema.options_map && rawSchema.options_map.size) || 'Size';
+      const availSizes = Object.keys((product.values && product.values[sizeOptName]) || {});
+      if (availSizes.length && Array.isArray(rawSchema.groups)) {
+        const sizeSet = new Set(availSizes);
+        this.schema = {
+          ...rawSchema,
+          groups: rawSchema.groups.map((g) => {
+            if (g.key !== 'size' || !Array.isArray(g.values)) return g;
+            const filtered = g.values.filter((x) => sizeSet.has(String(x.v)));
+            if (!filtered.length || filtered.length === g.values.length) return g;
+            const def = sizeSet.has(String(g.default)) ? g.default : filtered[0].v;
+            return { ...g, values: filtered, default: def };
+          }),
+        };
+      } else {
+        this.schema = rawSchema;
+      }
       this.engine = createEngine(this.schema, this.adapter.getRules());
       this.sel = this.engine.resolve({}).sel;
       const tl = this.schema.turnarounds; this.turn = tl && tl.length ? (tl.find((x) => x.default) || tl[0]).v : null;
@@ -206,25 +248,35 @@
     }
     /** Cascade to real variants: keep the run size when it is sellable, else move to the first run size that is (or the only one left). */
     fixQty() {
-      const okQ = this.schema.qty.map(String).filter((q) => this.engine.status('qty', q, this.sel).ok && (this.adapter.resolveVariant({ ...this.sel, qty: q }) || {}).available);
+      const okQ = this.schema.qty.map(String).filter((q) => {
+        if (!this.engine.status('qty', q, this.sel).ok) return false;
+        const v = this.adapter.resolveVariant({ ...this.sel, qty: q });
+        return !!(v && v.available && v.price > 0);
+      });
       if (!okQ.length || okQ.includes(String(this.sel.qty))) return;
       this.sel = { ...this.sel, qty: okQ[0] };
     }
     icon(n) { const t = this.querySelector(`template[data-bc-icon="${n}"]`); return t ? t.innerHTML : ''; }
     renderTiers() {
       const box = this.querySelector('[data-bc-tiers]'); const uid = this.dataset.section || 'bc';
-      box.innerHTML = this.schema.qty.map((q) => {
+      const runWrap = box && box.closest('.bc-run');
+      const loaded = this.adapter.has(this.sel);
+      const rows = this.schema.qty.reduce((acc, q) => {
+        if (!this.engine.status('qty', String(q), this.sel).ok) return acc;
         const sel = { ...this.sel, qty: String(q) };
-        const ok = this.engine.status('qty', String(q), this.sel).ok;
         const p = this.adapter.getPrice(sel);
+        if (loaded && p.price == null) return acc;
         const unit = p.price != null ? p.price / q : null;
-        return `<label class="bc-run__row${ok ? '' : ' is-disabled'}">
-          <input type="radio" name="bc-${uid}-qty" value="${q}" data-bc-key="qty" ${String(this.sel.qty) === String(q) ? 'checked' : ''} ${ok ? '' : 'disabled'}>
+        acc.push(`<label class="bc-run__row">
+          <input type="radio" name="bc-${uid}-qty" value="${q}" data-bc-key="qty" ${String(this.sel.qty) === String(q) ? 'checked' : ''}>
           <span class="bc-run__qty">${q.toLocaleString(this.dataset.locale || undefined)}</span>
-          <span class="bc-run__unit">${unit != null ? this.money(unit) : '—'}</span>
-          <span class="bc-run__tot">${p.price != null ? this.money(p.price) : p.source === 'loading' ? '…' : `<em class="bc-quote-tag">${esc(this.t.quote_short)}</em>`}</span>
-        </label>`;
-      }).join('');
+          <span class="bc-run__unit">${unit != null ? this.money(unit) : '…'}</span>
+          <span class="bc-run__tot">${p.price != null ? this.money(p.price) : '…'}</span>
+        </label>`);
+        return acc;
+      }, []);
+      if (runWrap) runWrap.hidden = loaded && rows.length === 0;
+      box.innerHTML = rows.join('');
     }
     /** Push the selection into the product form: variant id, line-item properties, event for the artwork uploader. */
     apply() {
