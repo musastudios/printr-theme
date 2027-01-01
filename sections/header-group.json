@@ -157,8 +157,8 @@
         "black_friday": {
           "type": "announcement",
           "settings": {
-            "text": "Christmas at PRINTR: 20% OFF with code XMAS20 · Through Dec 31 · Products only; excludes shipping & taxes.",
-            "link": "/collections/all"
+            "text": "Boutique-grade print · Expert file review · 100% Reprint Guarantee",
+            "link": "/collections/all-print-products"
           }
         }
       },
@@ -166,7 +166,7 @@
         "black_friday"
       ],
       "settings": {
-        "color_scheme": "scheme-4",
+        "color_scheme": "scheme-5",
         "show_localization": false
       }
     }
