@@ -12,6 +12,65 @@
     "hero": {
       "type": "slideshow",
       "blocks": {
+        "hero_newyear2027": {
+          "type": "slide",
+          "settings": {
+            "image": "shopify://shop_images/printr-hero-newyear2027-d1-desktop.jpg",
+            "image_mobile": "shopify://shop_images/printr-hero-newyear2027-d1-mobile.jpg",
+            "image_position": "right",
+            "style": "overlay",
+            "position": "left",
+            "overlay": 35,
+            "color_scheme": "scheme-4"
+          },
+          "blocks": {
+            "h": {
+              "type": "heading",
+              "settings": {
+                "slug": "",
+                "heading": "2027 Looks Good on Paper.",
+                "tag": "h2",
+                "size": "h1",
+                "alignment": "left"
+              },
+              "blocks": {}
+            },
+            "t": {
+              "type": "text",
+              "settings": {
+                "text": "<p>Fresh business cards, flyers and signs to kick off your year in style. Boutique-grade quality, reviewed by experts.</p>",
+                "alignment": "left"
+              },
+              "blocks": {}
+            },
+            "g": {
+              "type": "group",
+              "settings": {
+                "direction": "row",
+                "gap": 12
+              },
+              "blocks": {
+                "b1": {
+                  "type": "button",
+                  "settings": {
+                    "label": "Start Your Order",
+                    "link": "shopify://collections/all-print-products",
+                    "style": "primary"
+                  },
+                  "blocks": {}
+                }
+              },
+              "block_order": [
+                "b1"
+              ]
+            }
+          },
+          "block_order": [
+            "h",
+            "t",
+            "g"
+          ]
+        },
         "hero_gym": {
           "type": "slide",
           "disabled": true,
@@ -311,6 +370,7 @@
         }
       },
       "block_order": [
+        "hero_newyear2027",
         "hero_gym",
         "hero_restaurant",
         "hero_fastfood",
@@ -1016,38 +1076,9 @@
         "bg_image": "shopify://shop_images/printr-bg-ink-splash.jpg",
         "bg_overlay": 25
       }
-    },
-    "bf_countdown": {
-      "type": "black-friday-countdown",
-      "settings": {
-        "enable_countdown": true,
-        "layout_mode": "html",
-        "html_bg_variant": "printr-xmas-C",
-        "show_logo_overlay": false,
-        "show_cta_overlay": true,
-        "show_timer_overlay": false,
-        "eyebrow": "Offer ends in",
-        "heading": "MERRY CHRISTMAS: 20% OFF YOUR HOLIDAY ORDER",
-        "discount_code": "XMAS20",
-        "target_datetime": "2026-12-31T23:59:59-04:00",
-        "expired_behavior": "hide-section",
-        "expired_text": "The Christmas offer has ended",
-        "use_theme_logo": false,
-        "cta_label": "Shop products",
-        "cta_url": "/collections/all",
-        "cta_apply_discount": true,
-        "copy_hero_1": "Merry",
-        "copy_hero_2": "Christmas",
-        "copy_offer_highlight": "20% OFF",
-        "copy_offer_rest": "your holiday order",
-        "copy_until": "Through Dec 31",
-        "copy_disclaimer": "Products only; excludes shipping & taxes.",
-        "style_variant": "black-yellow"
-      }
     }
   },
   "order": [
-    "bf_countdown",
     "hero",
     "trust_strip",
     "circles",
